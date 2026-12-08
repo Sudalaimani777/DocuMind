@@ -1,4 +1,4 @@
-# Frontend Architecture & Component Hierarchy — DocuMind Client
+# Frontend Architecture & Component Hierarchy — DocMind Client
 
 > **Package**: `client/`  
 > **Framework**: React 19 + TypeScript + Vite  
@@ -8,7 +8,7 @@
 
 ## 1. Feature-Sliced Architecture Overview
 
-The DocuMind frontend is organized by **domain features** rather than generic technical layers (such as flat "components/" or "pages/" folders):
+The DocMind frontend is organized by **domain features** rather than generic technical layers (such as flat "components/" or "pages/" folders):
 
 ```
 client/src/

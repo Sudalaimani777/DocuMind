@@ -27,6 +27,13 @@ export function useDocumentsQuery(filters: ListDocumentsParams) {
     queryFn: () => fetchDocuments(filters),
     staleTime: 0,
     refetchOnMount: 'always',
+    refetchInterval: (query) => {
+      const items = query.state.data?.items;
+      if (!items) return false;
+      return items.some((doc) => doc.status === 'pending' || doc.status === 'processing')
+        ? 4000
+        : false;
+    },
   });
 }
 
@@ -143,6 +150,7 @@ export function useProcessingEvents(): void {
 
         if (payload.stage === 'COMPLETED' || payload.stage === 'FAILED') {
           void queryClient.invalidateQueries({ queryKey: documentQueryKeys.all });
+          void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
         }
       } catch {
         // Ignore malformed SSE payloads

@@ -1,4 +1,4 @@
-# Database & Vector Store Specification — DocuMind Server
+# Database & Vector Store Specification — DocMind Server
 
 > **Database**: Supabase (Managed PostgreSQL 16+ with `pgvector`)  
 > **ORM Layer**: Drizzle ORM  

@@ -244,4 +244,34 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
     await user.click(screen.getByRole('button', { name: /dismiss duplicate alert/i }));
     expect(screen.queryByText(/duplicate detected:/i)).not.toBeInTheDocument();
   });
+
+  it('renders MercuryUpload live progress card with percentage on Documents page when queue has an active item', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          items: [],
+          pagination: { totalItems: 0, totalPages: 1, currentPage: 1, limit: 20 },
+        },
+        timestamp: '2026-11-25T00:00:00.000Z',
+      },
+    });
+
+    useDocumentUploadStore.setState({
+      queue: [
+        {
+          id: 'q-1',
+          filename: 'Kokakola.pdf',
+          fileSize: 7.9 * 1024 * 1024,
+          stage: 'EMBEDDING',
+          progress: 78,
+        },
+      ],
+    });
+
+    renderLibrary();
+
+    expect(await screen.findByText('Kokakola.pdf')).toBeInTheDocument();
+    expect(screen.getByText('Indexing for search (78%)')).toBeInTheDocument();
+  });
 });

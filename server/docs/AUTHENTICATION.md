@@ -1,4 +1,4 @@
-# Authentication & Authorization Architecture — DocuMind Server
+# Authentication & Authorization Architecture — DocMind Server
 
 > **Package**: `server/`  
 > **Architecture**: Native Email/Password Authentication with Organization & JWT Cookies  

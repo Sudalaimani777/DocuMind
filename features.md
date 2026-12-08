@@ -1,6 +1,6 @@
-# DocuMind — Comprehensive Feature Specification
+# DocMind — Comprehensive Feature Specification
 
-**Platform Name:** DocuMind  
+**Platform Name:** DocMind  
 **Tagline:** Intelligence Beyond Documents  
 **Document Type:** Master Product Feature Catalog & Capabilities Specification  
 **Version:** 1.0.0  
@@ -27,7 +27,7 @@
 
 ## 1. Platform Overview & Philosophy
 
-DocuMind is an enterprise-grade document intelligence platform that transforms static, unstructured files into an interactive, fully searchable knowledge base. Rather than relying on simple keyword matching or detached AI summaries, DocuMind unifies **multi-format text extraction**, **asynchronous job processing**, **vector embeddings stored in PostgreSQL (`pgvector`)**, and **grounded Retrieval-Augmented Generation (RAG)** with precise source coordinate citations (page, slide, sheet, and row).
+DocMind is an enterprise-grade document intelligence platform that transforms static, unstructured files into an interactive, fully searchable knowledge base. Rather than relying on simple keyword matching or detached AI summaries, DocMind unifies **multi-format text extraction**, **asynchronous job processing**, **vector embeddings stored in PostgreSQL (`pgvector`)**, and **grounded Retrieval-Augmented Generation (RAG)** with precise source coordinate citations (page, slide, sheet, and row).
 
 ### Core Design Principles
 * **Evidence-Grounded Intelligence:** AI responses must be strictly anchored to verified document excerpts. Hallucinations are barred; if content is absent, the system explicitly reports that the information cannot be found.
@@ -133,7 +133,7 @@ The ingestion pipeline handles asynchronous document processing via BullMQ job q
 
 ## 5. Module D: Multi-Format Content Extraction Engine
 
-DocuMind includes dedicated extraction adapters for every supported file format, extracting both textual content and structural coordinates.
+DocMind includes dedicated extraction adapters for every supported file format, extracting both textual content and structural coordinates.
 
 ### Extractor Capabilities by Format
 1. **Portable Document Format (PDF)**:
@@ -159,7 +159,7 @@ DocuMind includes dedicated extraction adapters for every supported file format,
 
 ## 6. Module E: Intelligent Multi-Mode Search Engine
 
-DocuMind provides three distinct search paradigms to satisfy different user intents:
+DocMind provides three distinct search paradigms to satisfy different user intents:
 
 ```
 ┌────────────────────────────────────────────────────────┐
@@ -259,7 +259,7 @@ A dedicated operational log module for monitoring background ingestion tasks.
 
 ## 11. Module I: Pluggable AI Provider Architecture
 
-DocuMind prevents vendor lock-in by providing a unified `AIProvider` contract allowing seamless transitions between Local AI and Cloud AI.
+DocMind prevents vendor lock-in by providing a unified `AIProvider` contract allowing seamless transitions between Local AI and Cloud AI.
 
 ### Architectural Alignment
 * **Standard Vector Dimension**: 768 dimensions.
@@ -319,7 +319,7 @@ A centralized administration view (`/settings`) for system configuration and obs
 
 ## 14. Phase Delivery Roadmap
 
-To maintain engineering discipline and prevent unwieldy monolithic generation, DocuMind is organized into 4 sequential sub-projects:
+To maintain engineering discipline and prevent unwieldy monolithic generation, DocMind is organized into 4 sequential sub-projects:
 
 * **Sub-Project 1: Foundation, User Authentication & Document Ingestion Pipeline** *(Current Scope)*
   * Monorepo workspaces (`shared/`, `server/`, `client/`) with shared types and Zod validation schemas.

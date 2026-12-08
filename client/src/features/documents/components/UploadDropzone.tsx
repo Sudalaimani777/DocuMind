@@ -1,12 +1,10 @@
 import { useCallback, useState } from 'react';
 import {
   AlertTriangle,
-  Check,
-  FileText,
-  Loader2,
   Upload,
   X,
 } from 'lucide-react';
+import type { JobStage } from '@documind/shared';
 import { toast } from '../../../components/ui/toast';
 import {
   FileUpload,
@@ -19,11 +17,9 @@ import {
   FileUploadList,
   FileUploadTrigger,
 } from '../../../components/ui/file-upload';
+import { MercuryUpload } from '../../../components/ui/mercury-upload';
 import { cn } from '../../../core/lib/utils';
-import {
-  useDocumentUploadStore,
-  type ActiveIngestionItem,
-} from '../stores/useDocumentUploadStore';
+import { useDocumentUploadStore } from '../stores/useDocumentUploadStore';
 import { formatFileSize } from '../utils/formatters';
 
 interface UploadDropzoneProps {
@@ -34,72 +30,23 @@ interface UploadDropzoneProps {
 const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
 const MAX_FILES_PER_BATCH = 10;
 
-function StagePipeline({ item }: { item: ActiveIngestionItem }) {
-  if (item.stage === 'FAILED') {
-    return (
-      <span className="inline-flex items-center gap-1 font-t05 text-t05 text-status-failed-text">
-        <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        <span>{item.errorMessage || 'Upload failed'}</span>
-      </span>
-    );
+function getStageLabel(stage: JobStage | 'UPLOADING'): string {
+  switch (stage) {
+    case 'UPLOADING':
+      return 'Uploading file';
+    case 'QUEUED':
+      return 'Waiting in queue';
+    case 'EXTRACTING':
+      return 'Reading text';
+    case 'CHUNKING':
+      return 'Organizing sections';
+    case 'EMBEDDING':
+      return 'Indexing for search';
+    case 'COMPLETED':
+      return 'Ready';
+    case 'FAILED':
+      return 'Failed';
   }
-
-  const extractingDone =
-    item.stage === 'CHUNKING' ||
-    item.stage === 'EMBEDDING' ||
-    item.stage === 'COMPLETED';
-  const indexingDone = item.stage === 'COMPLETED';
-  const isIndexing = item.stage === 'CHUNKING' || item.stage === 'EMBEDDING';
-
-  return (
-    <div className="flex flex-wrap items-center gap-2 font-t05 text-t05">
-      <span
-        className={cn(
-          'inline-flex items-center gap-1',
-          extractingDone
-            ? 'text-status-ready-text'
-            : 'text-status-processing-text'
-        )}
-      >
-        {extractingDone ? (
-          <Check className="w-3.5 h-3.5" aria-hidden="true" />
-        ) : (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-        )}
-        <span>Reading text</span>
-      </span>
-      <span className="text-on-surface-variant" aria-hidden="true">
-        →
-      </span>
-      <span
-        className={cn(
-          'inline-flex items-center gap-1',
-          indexingDone
-            ? 'text-status-ready-text'
-            : isIndexing
-              ? 'text-status-processing-text'
-              : 'text-on-surface-variant'
-        )}
-      >
-        {indexingDone ? (
-          <Check className="w-3.5 h-3.5" aria-hidden="true" />
-        ) : isIndexing ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-        ) : null}
-        <span>Indexing</span>
-      </span>
-      <span className="text-on-surface-variant" aria-hidden="true">
-        →
-      </span>
-      <span
-        className={
-          indexingDone ? 'text-status-ready-text font-medium' : 'text-on-surface-variant'
-        }
-      >
-        Ready
-      </span>
-    </div>
-  );
 }
 
 /**
@@ -214,7 +161,7 @@ export function UploadDropzone({
               Drag &amp; drop files here
             </p>
             <p className="font-t05 text-t05 text-on-surface-variant font-normal">
-              PDF, Word, Excel, or PowerPoint (max 10 files, up to 25 MB each)
+              PDF, Word, Excel, or PowerPoint (max 5 files, up to 10 MB each)
             </p>
           </div>
           <FileUploadTrigger
@@ -260,43 +207,27 @@ export function UploadDropzone({
 
       {queue.length > 0 ? (
         <div
-          className="bg-surface border border-outline rounded-md divide-y divide-outline"
+          className={cn(
+            'grid gap-3',
+            queue.length > 1 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+          )}
           aria-live="polite"
         >
           {queue.map((item) => (
-            <div
+            <MercuryUpload
               key={item.id}
-              className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 py-2.5"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <FileText
-                  className="w-4 h-4 text-on-surface-variant shrink-0"
-                  aria-hidden="true"
-                />
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-t04 text-t04-medium text-on-surface truncate">
-                    {item.filename}
-                  </span>
-                  <span className="font-t05 text-t05 text-on-surface-variant tabular-nums shrink-0">
-                    {formatFileSize(item.fileSize)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <StagePipeline item={item} />
-                {item.stage === 'COMPLETED' || item.stage === 'FAILED' ? (
-                  <button
-                    type="button"
-                    onClick={() => dismissQueueItem(item.id)}
-                    aria-label={`Dismiss ${item.filename}`}
-                    className="p-1 rounded-pill text-on-surface-variant hover:text-on-surface hover:bg-surface-subtle"
-                  >
-                    <X className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                ) : null}
-              </div>
-            </div>
+              fileName={item.filename}
+              fileSizeLabel={formatFileSize(item.fileSize)}
+              statusText={getStageLabel(item.stage)}
+              progress={item.stage === 'COMPLETED' ? 1 : item.progress / 100}
+              isFailed={item.stage === 'FAILED'}
+              errorMessage={item.errorMessage}
+              onDismiss={
+                item.stage === 'COMPLETED' || item.stage === 'FAILED'
+                  ? () => dismissQueueItem(item.id)
+                  : undefined
+              }
+            />
           ))}
         </div>
       ) : null}

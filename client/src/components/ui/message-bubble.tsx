@@ -102,7 +102,7 @@ const BUBBLE_POP = {
 } as const;
 
 /**
- * Conversational surface with DocuMind tones, alignment, and optional mount animation.
+ * Conversational surface with DocMind tones, alignment, and optional mount animation.
  * Adapted from @beui/message-bubble.
  */
 export function MessageBubble({

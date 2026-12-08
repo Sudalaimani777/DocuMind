@@ -21,6 +21,7 @@ function renderSignUp(initialPath = '/signup') {
         <Routes>
           <Route path="/signup" element={<SignUpView />} />
           <Route path="/signin" element={<div>Sign In Page</div>} />
+          <Route path="/" element={<div>Dashboard Workspace</div>} />
           <Route path="/library" element={<div>Library Workspace</div>} />
         </Routes>
       </MemoryRouter>
@@ -67,7 +68,7 @@ describe('SignUpView', () => {
     expect(postSpy).not.toHaveBeenCalled();
   });
 
-  it('submits valid signup payload, updates auth store, and navigates to /library', async () => {
+  it('submits valid signup payload, updates auth store, and navigates to /', async () => {
     const user = userEvent.setup();
     const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
       data: {
@@ -95,7 +96,7 @@ describe('SignUpView', () => {
     await user.click(screen.getByRole('button', { name: /create account/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Library Workspace')).toBeInTheDocument();
+      expect(screen.getByText('Dashboard Workspace')).toBeInTheDocument();
     });
     expect(postSpy).toHaveBeenCalledWith('/auth/signup', {
       name: 'Elena Rostova',

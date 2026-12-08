@@ -1,4 +1,4 @@
-# Deployment & Operations Guide — DocuMind
+# Deployment & Operations Guide — DocMind
 
 > **Status**: Production Runbook  
 > **Architecture Mode**: Direct Host & Cloud Managed Services (Zero Docker)
@@ -7,7 +7,7 @@
 
 ## 1. Deployment Philosophy & Topology
 
-DocuMind operates natively on host servers (Linux, macOS, Windows) or modern cloud platforms without requiring Docker containerization:
+DocMind operates natively on host servers (Linux, macOS, Windows) or modern cloud platforms without requiring Docker containerization:
 * **Frontend**: Static single-page application built with Vite, deployable to Cloudflare Pages, Vercel, Netlify, or served via Nginx/Express.
 * **Backend API & BullMQ Workers**: Node.js 20+ processes running via a process manager (e.g., **PM2** or systemd).
 * **Database**: Supabase (Managed PostgreSQL 16+ with `pgvector`).

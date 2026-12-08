@@ -1,9 +1,11 @@
+import type { AIProviderType } from '@documind/shared';
+import { unifiedConfig } from '../../core/config/unifiedConfig.js';
 import type { LLMProvider } from '../ai/llm.provider.js';
 import { createLLMProvider } from '../ai/provider.factory.js';
 import type { ChatHistoryService } from '../chat-history/history.service.js';
 import type { IDocumentRepository } from '../documents/document.repository.js';
 import type { SearchService } from '../search/search.service.js';
-import { NotFoundError } from '../../core/errors/AppError.js';
+import { AppError, NotFoundError } from '../../core/errors/AppError.js';
 import { CitationTracker } from './citation.service.js';
 import { buildGroundedPrompt, type PromptHistoryMessage } from './prompt.builder.js';
 import type { RagSseDoneData, RagSseEmitFn } from './sse.emitter.js';
@@ -18,6 +20,7 @@ export interface RagExecutionParams {
   query: string;
   sessionId?: string;
   documentId?: string;
+  provider?: AIProviderType;
   signal?: AbortSignal;
   onStreamStart?: () => void;
   emit: RagSseEmitFn;
@@ -32,11 +35,20 @@ export class ContextOrchestrator {
     private readonly searchService: Pick<SearchService, 'search'>,
     private readonly historyService: ChatHistoryService,
     private readonly documentRepository: Pick<IDocumentRepository, 'findByIdForUser'>,
-    private readonly llmProviderFactory: () => LLMProvider = () => createLLMProvider()
+    private readonly llmProviderFactory: (
+      userId: string,
+      providerOverride?: AIProviderType
+    ) => LLMProvider | Promise<LLMProvider> = (_userId, providerOverride) =>
+      createLLMProvider(providerOverride)
   ) {}
 
   async execute(params: RagExecutionParams): Promise<void> {
-    const { userId, query, sessionId, documentId, signal, onStreamStart, emit } = params;
+    const { userId, query, sessionId, documentId, provider, signal, onStreamStart, emit } =
+      params;
+
+    if (provider === 'gemini' && !unifiedConfig.ai.geminiApiKey) {
+      throw new AppError('Gemini API key is not configured.', 400, 'GEMINI_NOT_CONFIGURED');
+    }
 
     let resolvedSessionId: string;
     let lockedDocumentId: string | undefined = documentId;
@@ -144,7 +156,7 @@ export class ContextOrchestrator {
     });
 
     const tracker = new CitationTracker(chunks);
-    const llmProvider = this.llmProviderFactory();
+    const llmProvider = await this.llmProviderFactory(userId, provider);
 
     const assistantAnswer = await llmProvider.streamCompletion(
       prompt,

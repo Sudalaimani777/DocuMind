@@ -1,4 +1,4 @@
-# Enterprise Design System & Visual Tokens — DocuMind Client
+# Enterprise Design System & Visual Tokens — DocMind Client
 
 > **Source**: Visual Language & Brand Guidelines Extraction (Airbnb Design Language System)  
 > **System Grade**: A (91/100) — Flat Material Language, Friendly Voice, 100% WCAG 2.1 Contrast  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Design Philosophy
 
-DocuMind's user interface is built on a human-centered, precision-engineered design system captured from the high-craft visual language of Airbnb (`airbnb.com`). It moves away from generic, dark AI templates and sterile dashboards, replacing them with a warm, authoritative, flat-material interface that prioritizes **clarity, scanability, and effortless task execution**.
+DocMind's user interface is built on a human-centered, precision-engineered design system captured from the high-craft visual language of Airbnb (`airbnb.com`). It moves away from generic, dark AI templates and sterile dashboards, replacing them with a warm, authoritative, flat-material interface that prioritizes **clarity, scanability, and effortless task execution**.
 
 ### Core Tenets
 1. **Flat Material Language**: Clean, unembellished surfaces with crisp borders (`#DDDDDD`) and soft structural depth (`#EBEBEB` and `#FFFFFF`), eliminating unnecessary glossy gradients and AI-slop visual noise.
@@ -91,7 +91,7 @@ Status indicators inform users of BullMQ asynchronous job lifecycles:
 
 ## 3. Typography Scale & Font Architecture
 
-DocuMind utilizes a dual-family typographic system anchored by **`Airbnb Cereal VF`** (or clean geometric sans fallbacks) for displays and navigation, balanced with high-readability body serif/sans for long-form chunk inspection.
+DocMind utilizes a dual-family typographic system anchored by **`Airbnb Cereal VF`** (or clean geometric sans fallbacks) for displays and navigation, balanced with high-readability body serif/sans for long-form chunk inspection.
 
 ```css
 /* Typography Stack */
@@ -176,7 +176,7 @@ The interface employs flat surfaces with deliberate geometric radii and restrain
 
 ## 6. Iconography & Visual Assets
 
-DocuMind adopts a **`fillDominant`** icon treatment using **Lucide React** icons styled with solid visual presence:
+DocMind adopts a **`fillDominant`** icon treatment using **Lucide React** icons styled with solid visual presence:
 * **Stroke & Fill**: Fill-dominant glyphs or clean `2px` stroke weight (`strokeWidth={2}`).
 * **Size Tiers**:
   * Action Icons (Buttons, Search): `18px` (`w-[18px] h-[18px]`).

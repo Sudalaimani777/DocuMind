@@ -1,4 +1,4 @@
-# Frontend Client Requirements Specification — DocuMind
+# Frontend Client Requirements Specification — DocMind
 
 > **Package**: `client/`  
 > **Framework**: React 19 + TypeScript + Vite  

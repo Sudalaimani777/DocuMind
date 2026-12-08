@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { SigninInput, SignupInput } from '@documind/shared';
+import type { SigninInput, SignupInput, UpdateProfileInput } from '@documind/shared';
 import { BaseController } from '../../core/controllers/BaseController.js';
 import { UnauthorizedError } from '../../core/errors/AppError.js';
 import {
@@ -117,6 +117,54 @@ export class AuthController extends BaseController {
       const result = await this.authService.refreshSession(refreshToken);
       this.setAuthCookies(res, result.accessToken, result.refreshToken);
       this.handleSuccess(res, { user: result.user }, 'Session refreshed.');
+    } catch (error) {
+      this.handleError(error, next);
+    }
+  }
+
+  async updateMe(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('Authentication required. Please sign in.');
+      }
+      const user = await this.authService.updateProfile(
+        req.user.id,
+        req.body as UpdateProfileInput
+      );
+      this.handleSuccess(res, { user }, 'Profile updated successfully.');
+    } catch (error) {
+      this.handleError(error, next);
+    }
+  }
+
+  async deleteMe(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('Authentication required. Please sign in.');
+      }
+      await this.authService.deleteProfile(req.user.id);
+      const clearOpts = getClearCookieOptions();
+      res.clearCookie(ACCESS_TOKEN_COOKIE, clearOpts);
+      res.clearCookie(REFRESH_TOKEN_COOKIE, clearOpts);
+      this.handleSuccess(res, null, 'Profile deleted successfully.');
+    } catch (error) {
+      this.handleError(error, next);
+    }
+  }
+
+  async uploadMedia(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('Authentication required. Please sign in.');
+      }
+      const files = req.files as Record<string, Express.Multer.File[]> | undefined;
+      const avatarBuffer = files?.avatar?.[0]?.buffer;
+      const coverBuffer = files?.cover?.[0]?.buffer;
+      const user = await this.authService.updateProfileMedia(req.user.id, {
+        avatarBuffer,
+        coverBuffer,
+      });
+      this.handleSuccess(res, { user }, 'Profile media updated successfully.');
     } catch (error) {
       this.handleError(error, next);
     }

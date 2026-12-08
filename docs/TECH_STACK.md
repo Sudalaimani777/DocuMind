@@ -1,4 +1,4 @@
-# Technology Stack & Technical Justifications — DocuMind
+# Technology Stack & Technical Justifications — DocMind
 
 > **Status**: Production Reference Document  
 > **Scope**: Monorepo Frontend, Backend, Database, Infrastructure, and Security Layers

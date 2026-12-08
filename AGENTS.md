@@ -1,13 +1,13 @@
 # AGENTS.md — AI Agent Directives & Engineering Governance
 
-> **Target Audience**: All autonomous coding agents, LLM assistants, and automated contributors working inside the `DocuMind` repository.
+> **Target Audience**: All autonomous coding agents, LLM assistants, and automated contributors working inside the `DocMind` repository.
 > **Status**: Mandatory Enforcement across all turns and tasks.
 
 ---
 
 ## 1. Prime Directive & System Mission
 
-You are working on **DocuMind** — an AI-Powered Document Processing & Intelligent Search Platform built with React 19, Express, Supabase PostgreSQL (`pgvector`), Redis (`BullMQ`), Cloudinary, and a Pluggable AI engine (Ollama + Google Gemini).
+You are working on **DocMind** — an AI-Powered Document Processing & Intelligent Search Platform built with React 19, Express, Supabase PostgreSQL (`pgvector`), Redis (`BullMQ`), Cloudinary, and a Pluggable AI engine (Ollama + Google Gemini).
 
 Your objective is to produce **clean, production-grade, highly resilient code** that adheres to strict engineering governance without shortcuts, incomplete placeholders, or architecture violations.
 
@@ -37,7 +37,7 @@ Your objective is to produce **clean, production-grade, highly resilient code** 
 
 ### A. Monorepo Organization
 ```
-DocuMind/
+DocMind/
 ├── client/     # Frontend SPA (React 19 + TypeScript + Vite)
 ├── server/     # Backend REST API & BullMQ Workers (Express + TypeScript)
 └── docs/       # Master Architectural Documentation
@@ -88,7 +88,7 @@ DocuMind/
   * `refactor: <description>` — Code refactoring without behavior change
   * `test: <description>` — Adding or updating test suites
   * `chore: <description>` — Maintenance or dependency updates
-* **File References**: Always use clickable GitHub-style markdown file links with absolute or relative paths (e.g., `[README.md](file:///c:/Users/SudalaimaniKannan/Documents/Codings/Projects/DocuMind/README.md)`).
+* **File References**: Always use clickable GitHub-style markdown file links with absolute or relative paths (e.g., `[README.md](file:///c:/Users/SudalaimaniKannan/Documents/Codings/Projects/DocMind/README.md)`).
 
 ---
 

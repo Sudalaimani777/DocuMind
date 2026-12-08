@@ -23,6 +23,14 @@ function renderWithProviders(initialPath = '/signin') {
           <Route path="/signin" element={<SignInView />} />
           <Route path="/signup" element={<div>Sign Up Page</div>} />
           <Route
+            path="/"
+            element={
+              <AuthGuard>
+                <div>Dashboard Workspace</div>
+              </AuthGuard>
+            }
+          />
+          <Route
             path="/library"
             element={
               <AuthGuard>
@@ -83,7 +91,7 @@ describe('SignInView & AuthGuard', () => {
     expect(postSpy).not.toHaveBeenCalled();
   });
 
-  it('submits valid credentials, updates auth store, and redirects to /library', async () => {
+  it('submits valid credentials, updates auth store, and redirects to /', async () => {
     const user = userEvent.setup();
     const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
       data: {
@@ -108,7 +116,7 @@ describe('SignInView & AuthGuard', () => {
     await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Library Workspace')).toBeInTheDocument();
+      expect(screen.getByText('Dashboard Workspace')).toBeInTheDocument();
     });
     expect(postSpy).toHaveBeenCalledWith('/auth/signin', {
       email: 'alice@example.com',

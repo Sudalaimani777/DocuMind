@@ -1,4 +1,4 @@
-# Server Engineering Rules & Development Protocols — DocuMind
+# Server Engineering Rules & Development Protocols — DocMind
 
 > **Target Scope**: `server/`  
 > **Audience**: Backend Engineers & Autonomous Coding Agents  

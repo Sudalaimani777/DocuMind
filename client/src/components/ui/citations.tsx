@@ -234,7 +234,7 @@ export function CitationList({
 
 /**
  * Collapsible, progressively rendered Sources collection for grounded assistant responses.
- * Adapted from @beui/citations for DocuMind.
+ * Adapted from @beui/citations for DocMind.
  */
 export function Citations({
   citations,

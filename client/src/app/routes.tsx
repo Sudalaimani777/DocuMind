@@ -3,14 +3,16 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { AuthGuard } from '../core/auth/AuthGuard';
 import { AppShell } from '../components/layout/AppShell';
-import { PhaseRoutePlaceholder } from '../components/layout/PhaseRoutePlaceholder';
 import { SignInView } from '../features/auth/views/SignInView';
 import { SignUpView } from '../features/auth/views/SignUpView';
 
+const DashboardView = lazy(() => import('../features/dashboard/views/DashboardView'));
 const LibraryView = lazy(() => import('../features/documents/views/LibraryView'));
 const SearchView = lazy(() => import('../features/search/views/SearchView'));
 const ChatView = lazy(() => import('../features/chat/views/ChatView'));
 const HistoryView = lazy(() => import('../features/chat-history/views/HistoryView'));
+const SettingsView = lazy(() => import('../features/settings/views/SettingsView'));
+const EditProfileView = lazy(() => import('../features/settings/views/EditProfileView'));
 
 function RouteLoader() {
   return (
@@ -41,11 +43,9 @@ export const router = createBrowserRouter([
       {
         index: true,
         element: (
-          <PhaseRoutePlaceholder
-            title="Executive Dashboard"
-            phaseLabel="Phase 4"
-            description="KPIs, storage distribution, and system observability arrive in Phase 4."
-          />
+          <Suspense fallback={<RouteLoader />}>
+            <DashboardView />
+          </Suspense>
         ),
       },
       {
@@ -95,16 +95,22 @@ export const router = createBrowserRouter([
       {
         path: 'settings',
         element: (
-          <PhaseRoutePlaceholder
-            title="Workspace Settings & Engine Administration"
-            phaseLabel="Phase 4"
-            description="Live AI provider switching and connection diagnostics arrive in Phase 4."
-          />
+          <Suspense fallback={<RouteLoader />}>
+            <SettingsView />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'settings/profile',
+        element: (
+          <Suspense fallback={<RouteLoader />}>
+            <EditProfileView />
+          </Suspense>
         ),
       },
       {
         path: '*',
-        element: <Navigate to="/library" replace />,
+        element: <Navigate to="/" replace />,
       },
     ],
   },

@@ -4,13 +4,15 @@ import type { SearchFilters } from './filter.builder.js';
 import type { ISearchRepository } from './search.repository.js';
 import { buildFallbackExcerpt } from './snippet.service.js';
 
+export type AIProviderResolver = AIProvider | ((userId: string) => AIProvider | Promise<AIProvider>);
+
 /**
  * Executes 768-dim query vectorization and pgvector cosine nearest-neighbor search.
  */
 export class SemanticSearchService {
   constructor(
     private readonly searchRepo: ISearchRepository,
-    private readonly aiProvider: AIProvider
+    private readonly aiProviderOrResolver: AIProviderResolver
   ) {}
 
   async search(
@@ -20,7 +22,11 @@ export class SemanticSearchService {
     limit: number,
     minSimilarity?: number
   ): Promise<SearchResultItemDTO[]> {
-    const queryVector = await this.aiProvider.generateEmbedding(queryText);
+    const aiProvider =
+      typeof this.aiProviderOrResolver === 'function'
+        ? await this.aiProviderOrResolver(userId)
+        : this.aiProviderOrResolver;
+    const queryVector = await aiProvider.generateEmbedding(queryText);
     const rows =
       minSimilarity !== undefined
         ? await this.searchRepo.searchSemantic(

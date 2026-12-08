@@ -1,5 +1,13 @@
 export type DocumentFormat = 'pdf' | 'docx' | 'xlsx' | 'pptx';
 
+export type DocumentGenre =
+  | 'Technology'
+  | 'Science'
+  | 'Finance'
+  | 'Legal'
+  | 'Operations'
+  | 'General';
+
 export type DocumentStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
 export type JobStatus = 'queued' | 'active' | 'completed' | 'failed';
@@ -17,6 +25,8 @@ export interface UserDTO {
   name: string;
   organization: string;
   email: string;
+  avatarUrl?: string | null;
+  coverUrl?: string | null;
   createdAt: string;
 }
 
@@ -27,6 +37,7 @@ export interface DocumentDTO {
   originalFilename: string;
   fileType: string;
   fileSize: number;
+  genre?: DocumentGenre;
   status: string;
   chunkCount: number;
   storageUrl: string;
@@ -39,6 +50,7 @@ export interface CoordinatesDTO {
   rowStart?: number;
   rowEnd?: number;
   slideNumber?: number;
+  isOcr?: boolean;
 }
 
 export interface DocumentChunkDTO {
@@ -139,4 +151,77 @@ export interface ChatMessageDTO {
   content: string;
   citations: CitationDTO[];
   createdAt: string;
+}
+
+export type AIProviderType = 'ollama' | 'gemini';
+
+export type DiagnosticProviderType = AIProviderType | 'cloudinary';
+
+export interface WorkspaceSettingsDTO {
+  userId: string;
+  activeAiProvider: AIProviderType;
+  chunkSize: number;
+  chunkOverlap: number;
+  updatedAt: string;
+}
+
+export interface ConnectionTestResultDTO {
+  provider: DiagnosticProviderType;
+  status: 'connected' | 'error';
+  latencyMs: number;
+  model?: string;
+  message?: string;
+}
+
+export type HealthServiceStatus = 'ok' | 'degraded' | 'down';
+
+export interface HealthSubsystemCheckDTO {
+  status: 'ok' | 'down';
+  latencyMs: number;
+}
+
+export interface HealthDiagnosticsDTO {
+  status: HealthServiceStatus;
+  uptimeSeconds: number;
+  timestamp: string;
+  services: {
+    postgres: HealthSubsystemCheckDTO & { pgvector: boolean };
+    redis: HealthSubsystemCheckDTO;
+  };
+}
+
+export interface DashboardFormatDistributionDTO {
+  pdf: number;
+  docx: number;
+  xlsx: number;
+  pptx: number;
+}
+
+export interface DashboardQueueMetricsDTO {
+  queued: number;
+  active: number;
+  failed: number;
+  activeJobs: ProcessingJobDTO[];
+}
+
+export type DashboardGenreDistributionDTO = Record<DocumentGenre, number>;
+
+export interface DashboardStatsDTO {
+  totalDocuments: number;
+  totalChunks: number;
+  totalStorageBytes: number;
+  formatDistribution: DashboardFormatDistributionDTO;
+  genreDistribution: DashboardGenreDistributionDTO;
+  queueMetrics: DashboardQueueMetricsDTO;
+}
+
+export type DashboardActivityType = 'upload' | 'chat';
+
+export interface DashboardActivityItemDTO {
+  id: string;
+  type: DashboardActivityType;
+  title: string;
+  status: string;
+  subtitle: string;
+  timestamp: string;
 }

@@ -44,7 +44,7 @@ const SPRING_SWAP = { type: 'spring', stiffness: 450, damping: 32 } as const;
 
 /**
  * Auto-growing AI chat composer with model selector and animated send/stop controls.
- * Adapted from @beui/prompt-input for DocuMind's design tokens.
+ * Adapted from @beui/prompt-input for DocMind's design tokens.
  */
 export function PromptInput({
   value,

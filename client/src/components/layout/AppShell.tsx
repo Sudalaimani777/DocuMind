@@ -9,7 +9,6 @@ import {
   Menu,
   MessageSquareText,
   Search,
-  Settings,
   X,
 } from 'lucide-react';
 import { cn } from '../../core/lib/utils';
@@ -40,6 +39,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/chat': 'AI Chat',
   '/history': 'Chat History',
   '/settings': 'Settings',
+  '/settings/profile': 'Edit Profile',
 };
 
 function getInitials(name?: string): string {
@@ -105,33 +105,19 @@ export function AppShell() {
       <aside className="hidden lg:flex lg:flex-col lg:w-56 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto border-r border-outline bg-surface justify-between p-3">
         <div className="flex flex-col gap-5">
           <Link
-            to="/library"
+            to="/"
             className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
           >
             <span className="w-7 h-7 rounded-md bg-secondary text-on-secondary flex items-center justify-center shrink-0">
               <Layers className="w-4 h-4" aria-hidden="true" />
             </span>
-            <span className="font-t03 text-t03 text-on-surface tracking-tight">DocuMind</span>
+            <span className="font-t03 text-t03 text-on-surface tracking-tight">DocMind</span>
           </Link>
 
           <nav aria-label="Main menu">{renderNavLinks()}</nav>
         </div>
 
         <div className="flex flex-col gap-1 pt-3 border-t border-outline">
-          <NavLink
-            to="/settings"
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-2.5 px-3 py-2 rounded-md font-t04 text-t04-medium transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus',
-                isActive
-                  ? 'bg-surface-accent-subtle text-secondary'
-                  : 'text-on-surface hover:bg-surface-subtle'
-              )
-            }
-          >
-            <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Settings</span>
-          </NavLink>
           <button
             type="button"
             onClick={() => void handleSignOut()}
@@ -154,7 +140,7 @@ export function AppShell() {
           <aside className="relative z-10 w-64 bg-surface border-r border-outline p-20 flex flex-col justify-between min-h-screen">
             <div className="flex flex-col gap-20">
               <div className="flex items-center justify-between">
-                <span className="font-t03 text-t03 text-on-surface">DocuMind</span>
+                <span className="font-t03 text-t03 text-on-surface">DocMind</span>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
@@ -182,7 +168,7 @@ export function AppShell() {
 
       {/* Main Workspace Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 h-12 bg-surface border-b border-outline px-4 lg:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 h-14 bg-surface border-b border-outline px-4 lg:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -200,7 +186,7 @@ export function AppShell() {
                 to="/"
                 className="hover:text-on-surface transition-colors duration-instant ease-instant"
               >
-                DocuMind
+                DocMind
               </Link>
               <span aria-hidden="true">/</span>
               <span className="text-on-surface font-medium" aria-current="page">
@@ -214,7 +200,7 @@ export function AppShell() {
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
               aria-label="Open quick search palette"
-              className="hidden sm:flex items-center justify-between gap-2 w-64 md:w-72 px-2.5 py-1 rounded-md bg-surface-subtle/60 border border-outline text-on-surface-variant hover:bg-surface hover:border-outline-focus font-t04 text-t04 transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+              className="hidden sm:flex items-center justify-between gap-2w-72 md:w-80 lg:w-96 px-3.5 py-2 rounded-md bg-surface-subtle/60 border border-outline text-on-surface-variant hover:bg-surface hover:border-outline-focus font-t04 text-t04 transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
             >
               <span className="flex items-center gap-2 truncate">
                 <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -226,9 +212,17 @@ export function AppShell() {
               to="/settings"
               aria-label="Workspace settings"
               title={user ? `${user.name} (${user.organization})` : 'Profile settings'}
-              className="w-7 h-7 rounded-pill bg-secondary text-on-secondary flex items-center justify-center font-t05 text-t05 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus shrink-0"
+              className="w-9 h-9 rounded-pill bg-secondary text-on-secondary flex items-center justify-center font-t05 text-t05 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus shrink-0 overflow-hidden"
             >
-              {getInitials(user?.name)}
+              {user?.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                getInitials(user?.name)
+              )}
             </Link>
           </div>
         </header>

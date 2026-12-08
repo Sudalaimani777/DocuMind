@@ -105,7 +105,7 @@ async function buildTestDocxBuffer(): Promise<Buffer> {
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body>
     <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Architecture Overview</w:t></w:r></w:p>
-    <w:p><w:r><w:t>DocuMind extracts structured text from enterprise office documents.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>DocMind extracts structured text from enterprise office documents.</w:t></w:r></w:p>
     <w:tbl>
       <w:tr>
         <w:tc><w:p><w:r><w:t>Metric</w:t></w:r></w:p></w:tc>
@@ -264,7 +264,7 @@ describe('Milestone 1.6: Multi-Format Content Extractors', () => {
       expect(result.segments.length).toBeGreaterThanOrEqual(1);
       const fullText = result.segments.map((s) => s.content).join('\n\n');
       expect(fullText).toContain('# Architecture Overview');
-      expect(fullText).toContain('DocuMind extracts structured text');
+      expect(fullText).toContain('DocMind extracts structured text');
       expect(fullText).toContain('| Metric | Value |');
       expect(fullText).toContain('| --- | --- |');
       expect(fullText).toContain('| EBITDA | 18.2% |');

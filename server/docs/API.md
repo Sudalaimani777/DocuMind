@@ -1,4 +1,4 @@
-# Server API Routing & Controller Specifications — DocuMind
+# Server API Routing & Controller Specifications — DocMind
 
 > **Package**: `server/`  
 > **Router Prefix**: `/api`  

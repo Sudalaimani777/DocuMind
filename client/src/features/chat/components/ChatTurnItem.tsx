@@ -100,7 +100,7 @@ export function ChatTurnItem({
             className="flex flex-col items-start gap-1.5"
           >
             <span className="font-t05 text-t05 text-on-surface-variant px-1">
-              DocuMind
+              DocMind
             </span>
             <MessageBubble variant="soft" align="start">
               <MessageBubbleContent className="max-w-[92%]">

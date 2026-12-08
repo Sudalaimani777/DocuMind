@@ -1,4 +1,4 @@
-# API Integration & Network Layer — DocuMind Client
+# API Integration & Network Layer — DocMind Client
 
 > **Package**: `client/src/services/`  
 > **HTTP Client**: Axios v1.7+  
@@ -8,7 +8,7 @@
 
 ## 1. Centralized Axios API Client (`src/services/api-client.ts`)
 
-DocuMind uses a configured Axios instance with automated error interceptors and toast alerts:
+DocMind uses a configured Axios instance with automated error interceptors and toast alerts:
 
 ```typescript
 import axios, { AxiosError } from 'axios';
