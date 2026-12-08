@@ -119,7 +119,7 @@ export function CommandPalette() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="Search clauses, tables, or press Enter for full workbench..."
+            placeholder="Search files..."
             className="flex-1 bg-surface border-0 text-on-surface placeholder:text-on-surface-variant font-t03 text-t03 focus:outline-none focus:ring-0"
           />
           {quickSearch.isFetching ? (

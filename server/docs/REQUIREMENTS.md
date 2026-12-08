@@ -1,4 +1,4 @@
-# Backend Server Requirements Specification — DocuMind
+# Backend Server Requirements Specification — DocMind
 
 > **Package**: `server/`  
 > **Runtime**: Node.js 20+ (TypeScript)  
@@ -8,7 +8,7 @@
 
 ## 1. Module Scope & Responsibilities
 
-The `server/` package is the core computational engine of DocuMind. It owns:
+The `server/` package is the core computational engine of DocMind. It owns:
 1. **HTTP Routing & Ingestion**: Receiving multipart file uploads, validating magic-bytes, calculating SHA-256 hashes, and persisting binary assets to Cloudinary.
 2. **Asynchronous Worker Pipelines**: Offloading heavy multi-format parsing (PDF, DOCX, XLSX, PPTX) and vector embedding generation to BullMQ workers backed by Redis.
 3. **Database Access**: Managing relational metadata and executing vector similarity queries (`<=>`) via Drizzle ORM against PostgreSQL (`pgvector`).

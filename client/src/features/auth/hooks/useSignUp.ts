@@ -18,7 +18,7 @@ export function useSignUp() {
     onSuccess: (user) => {
       setUser(user);
       toast.success('Account created successfully.');
-      navigate('/library', { replace: true });
+      navigate('/', { replace: true });
     },
   });
 

@@ -2,14 +2,14 @@ import { AuthSplitLayout } from '../components/AuthSplitLayout';
 import { SignInForm } from '../components/SignInForm';
 
 /**
- * Public Sign-In screen (/signin) matching the DocuMind editorial split-layout design.
+ * Public Sign-In screen (/signin) matching the DocMind editorial split-layout design.
  */
 export function SignInView() {
   return (
     <AuthSplitLayout
       title="Welcome back"
       subtitle="Access your grounded document vault, clause intelligence, and AI assistant."
-      footerText="New to DocuMind?"
+      footerText="New to DocMind?"
       footerLinkLabel="Create Account"
       footerLinkTo="/signup"
     >

@@ -8,6 +8,8 @@ import {
   searchQuerySchema,
   ragChatRequestSchema,
   chatSessionsQuerySchema,
+  updateSettingsSchema,
+  testConnectionSchema,
 } from '../src/schemas.js';
 import type {
   UserDTO,
@@ -293,6 +295,63 @@ describe('Shared Zod Schemas', () => {
   describe('chatSessionsQuerySchema', () => {
     it('defaults page=1 and limit=20', () => {
       expect(chatSessionsQuerySchema.parse({})).toEqual({ page: 1, limit: 20 });
+    });
+  });
+
+  describe('updateSettingsSchema', () => {
+    it('accepts valid settings payload', () => {
+      const parsed = updateSettingsSchema.parse({
+        activeAiProvider: 'gemini',
+        chunkSize: 800,
+        chunkOverlap: 150,
+      });
+      expect(parsed).toEqual({
+        activeAiProvider: 'gemini',
+        chunkSize: 800,
+        chunkOverlap: 150,
+      });
+    });
+
+    it('rejects chunkOverlap >= chunkSize, > 50% overlap, negative overlap, or out-of-range chunkSize', () => {
+      expect(
+        updateSettingsSchema.safeParse({
+          activeAiProvider: 'ollama',
+          chunkSize: 600,
+          chunkOverlap: 600,
+        }).success
+      ).toBe(false);
+      expect(
+        updateSettingsSchema.safeParse({
+          activeAiProvider: 'ollama',
+          chunkSize: 600,
+          chunkOverlap: 350,
+        }).success
+      ).toBe(false);
+      expect(
+        updateSettingsSchema.safeParse({
+          activeAiProvider: 'ollama',
+          chunkSize: 600,
+          chunkOverlap: -1,
+        }).success
+      ).toBe(false);
+      expect(
+        updateSettingsSchema.safeParse({
+          activeAiProvider: 'ollama',
+          chunkSize: 150,
+          chunkOverlap: 50,
+        }).success
+      ).toBe(false);
+    });
+  });
+
+  describe('testConnectionSchema', () => {
+    it('accepts ollama, gemini, and cloudinary and rejects unknown providers', () => {
+      expect(testConnectionSchema.parse({ provider: 'ollama' })).toEqual({ provider: 'ollama' });
+      expect(testConnectionSchema.parse({ provider: 'gemini' })).toEqual({ provider: 'gemini' });
+      expect(testConnectionSchema.parse({ provider: 'cloudinary' })).toEqual({
+        provider: 'cloudinary',
+      });
+      expect(testConnectionSchema.safeParse({ provider: 'openai' }).success).toBe(false);
     });
   });
 });

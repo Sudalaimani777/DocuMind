@@ -73,7 +73,7 @@ export function buildGroundedPrompt(params: BuildGroundedPromptParams): string {
   const sanitizedQuery = sanitizePromptInput(query);
 
   return [
-    'You are DocuMind Assistant. Follow these strict grounding rules:',
+    'You are DocMind Assistant. Follow these strict grounding rules:',
     '1. Answer ONLY based on the provided excerpts inside <document_context>.',
     '2. If the information is not present in the provided excerpts, reply that you do not know based on the provided documents. Do not fabricate or extrapolate.',
     '3. Cite every claim inline using the bracketed source numbers such as [1], [2].',

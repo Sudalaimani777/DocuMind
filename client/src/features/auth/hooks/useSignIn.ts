@@ -23,8 +23,9 @@ export function useSignIn() {
     onSuccess: (user) => {
       setUser(user);
       toast.success('Signed in successfully.');
+      const fromPath = (location.state as RedirectState | null)?.from?.pathname;
       const redirectTo =
-        (location.state as RedirectState | null)?.from?.pathname || '/library';
+        fromPath && fromPath !== '/signin' && fromPath !== '/signup' ? fromPath : '/';
       navigate(redirectTo, { replace: true });
     },
   });

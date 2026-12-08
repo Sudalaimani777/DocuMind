@@ -1,4 +1,4 @@
-# State Management & Caching Architecture — DocuMind Client
+# State Management & Caching Architecture — DocMind Client
 
 > **Package**: `client/src/stores/` & `client/src/features/*/hooks/`  
 > **Server State**: TanStack Query v5  

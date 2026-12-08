@@ -1,4 +1,4 @@
-# Backend Architecture & Internal Subsystems — DocuMind
+# Backend Architecture & Internal Subsystems — DocMind
 
 > **Package**: `server/`  
 > **Architecture Pattern**: Layered Feature-Based Architecture + Asynchronous Worker Queue
@@ -7,7 +7,7 @@
 
 ## 1. Layered Architecture Overview
 
-DocuMind Backend strictly isolates HTTP transport concerns from business logic, data persistence, and background queue workers:
+DocMind Backend strictly isolates HTTP transport concerns from business logic, data persistence, and background queue workers:
 
 ```
 ┌────────────────────────────────────────────────────────┐
@@ -112,7 +112,7 @@ Heavy tasks (file parsing, text chunking, and vector embedding) must **never exe
 
 ## 4. Server-Sent Events (SSE) Manager
 
-DocuMind uses a centralized `SSEManager` to stream real-time background progress to connected browsers without the overhead of WebSockets:
+DocMind uses a centralized `SSEManager` to stream real-time background progress to connected browsers without the overhead of WebSockets:
 
 ```typescript
 export class SSEManager {

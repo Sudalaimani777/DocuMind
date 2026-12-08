@@ -6,7 +6,7 @@ interface BrandMarkProps {
 }
 
 /**
- * DocuMind editorial brand mark used across authentication views and app navigation.
+ * DocMind editorial brand mark used across authentication views and app navigation.
  */
 export function BrandMark({ to = '/' }: BrandMarkProps) {
   return (
@@ -18,7 +18,7 @@ export function BrandMark({ to = '/' }: BrandMarkProps) {
         <Layers className="w-5 h-5" aria-hidden="true" />
       </span>
       <span className="flex flex-col">
-        <span className="font-t03 text-t03 text-on-surface leading-none">DocuMind</span>
+        <span className="font-t03 text-t03 text-on-surface leading-none">DocMind</span>
         <span className="font-t05 text-t05 text-on-surface-variant">Enterprise RAG</span>
       </span>
     </Link>

@@ -20,6 +20,8 @@ export const users = pgTable('users', {
   organization: varchar('organization', { length: 150 }).notNull(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   passwordHash: text('password_hash').notNull(),
+  avatarUrl: text('avatar_url'),
+  coverUrl: text('cover_url'),
   tokenVersion: integer('token_version').default(1).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -39,6 +41,7 @@ export const documents = pgTable(
     storageUrl: text('storage_url').notNull(),
     storagePublicId: varchar('storage_public_id', { length: 255 }).notNull(),
     sha256Hash: char('sha256_hash', { length: 64 }).notNull(),
+    genre: varchar('genre', { length: 30 }).default('General').notNull(),
     status: varchar('status', { length: 30 }).default('pending').notNull(),
     chunkCount: integer('chunk_count').default(0).notNull(),
     metadata: jsonb('metadata').$type<Record<string, unknown>>().default({}).notNull(),
@@ -50,6 +53,7 @@ export const documents = pgTable(
     index('idx_documents_user_id').on(table.userId),
     index('idx_documents_status').on(table.status),
     index('idx_documents_file_type').on(table.fileType),
+    index('idx_documents_genre').on(table.userId, table.genre),
   ]
 );
 
@@ -132,10 +136,11 @@ export const chatMessages = pgTable(
   (table) => [index('idx_chat_messages_session_id').on(table.sessionId, table.createdAt)]
 );
 
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ one, many }) => ({
   documents: many(documents),
   processingJobs: many(processingJobs),
   chatSessions: many(chatSessions),
+  settings: one(workspaceSettings),
 }));
 
 export const documentsRelations = relations(documents, ({ one, many }) => ({
@@ -182,5 +187,25 @@ export const chatMessagesRelations = relations(chatMessages, ({ one }) => ({
   session: one(chatSessions, {
     fields: [chatMessages.sessionId],
     references: [chatSessions.id],
+  }),
+}));
+
+export const workspaceSettings = pgTable('workspace_settings', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  activeAiProvider: varchar('active_ai_provider', { length: 20 }).default('ollama').notNull(),
+  chunkSize: integer('chunk_size').default(600).notNull(),
+  chunkOverlap: integer('chunk_overlap').default(100).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const workspaceSettingsRelations = relations(workspaceSettings, ({ one }) => ({
+  user: one(users, {
+    fields: [workspaceSettings.userId],
+    references: [users.id],
   }),
 }));

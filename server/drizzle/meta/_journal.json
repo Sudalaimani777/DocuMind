@@ -22,6 +22,20 @@
       "when": 1795668336177,
       "tag": "0002_happy_rage",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795762814762,
+      "tag": "0003_damp_genesis",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795766112735,
+      "tag": "0004_faulty_lila_cheney",
+      "breakpoints": true
     }
   ]
 }

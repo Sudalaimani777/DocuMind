@@ -9,11 +9,11 @@ const { port } = unifiedConfig.server;
 
 const worker = startDocumentWorker();
 worker.on('error', (err) => {
-  console.error('[DocuMind Worker] Redis/Worker error:', err.message);
+  console.error('[DocMind Worker] Redis/Worker error:', err.message);
 });
 
 const server = app.listen(port, () => {
-  console.log(`[DocuMind Server] running on http://localhost:${port}`);
+  console.log(`[DocMind Server] running on http://localhost:${port}`);
 });
 
 async function shutdown(): Promise<void> {

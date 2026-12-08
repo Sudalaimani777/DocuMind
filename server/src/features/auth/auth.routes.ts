@@ -1,7 +1,11 @@
 import { Router } from 'express';
-import { signinSchema, signupSchema } from '@documind/shared';
+import { signinSchema, signupSchema, updateProfileSchema } from '@documind/shared';
 import { asyncErrorWrapper } from '../../core/middleware/asyncErrorWrapper.js';
-import { authLimiter } from '../../core/middleware/rateLimiter.js';
+import { authLimiter, uploadLimiter } from '../../core/middleware/rateLimiter.js';
+import {
+  uploadProfileMediaMiddleware,
+  validateImageMagicBytes,
+} from '../../core/middleware/profileMedia.middleware.js';
 import { requireAuth } from '../../core/middleware/requireAuth.js';
 import { validate } from '../../core/middleware/validate.js';
 import type { AuthController } from './auth.controller.js';
@@ -35,6 +39,28 @@ export function createAuthRouter(authController: AuthController): Router {
     '/me',
     requireAuth,
     asyncErrorWrapper((req, res, next) => authController.me(req, res, next))
+  );
+
+  router.patch(
+    '/me',
+    requireAuth,
+    validate({ body: updateProfileSchema }),
+    asyncErrorWrapper((req, res, next) => authController.updateMe(req, res, next))
+  );
+
+  router.delete(
+    '/me',
+    requireAuth,
+    asyncErrorWrapper((req, res, next) => authController.deleteMe(req, res, next))
+  );
+
+  router.post(
+    '/me/media',
+    requireAuth,
+    uploadLimiter,
+    uploadProfileMediaMiddleware,
+    validateImageMagicBytes,
+    asyncErrorWrapper((req, res, next) => authController.uploadMedia(req, res, next))
   );
 
   router.post(

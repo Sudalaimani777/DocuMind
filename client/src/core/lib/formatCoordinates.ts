@@ -7,7 +7,7 @@ export function formatCoordinates(coords: CoordinatesDTO, chunkIndex = 0): strin
   const parts: string[] = [];
 
   if (coords.pageNumber !== undefined) {
-    parts.push(`Page ${coords.pageNumber}`);
+    parts.push(coords.isOcr ? `Page ${coords.pageNumber} (OCR)` : `Page ${coords.pageNumber}`);
   }
   if (coords.sheetName) {
     if (coords.rowStart !== undefined && coords.rowEnd !== undefined) {

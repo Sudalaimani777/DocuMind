@@ -2,7 +2,7 @@ import { AuthSplitLayout } from '../components/AuthSplitLayout';
 import { SignUpForm } from '../components/SignUpForm';
 
 /**
- * Public Sign-Up screen (/signup) matching the DocuMind editorial split-layout design.
+ * Public Sign-Up screen (/signup) matching the DocMind editorial split-layout design.
  */
 export function SignUpView() {
   return (

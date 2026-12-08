@@ -42,6 +42,14 @@ import { createHistoryRouter } from './features/chat-history/history.routes.js';
 import { ContextOrchestrator } from './features/rag/context.orchestrator.js';
 import { RagController } from './features/rag/rag.controller.js';
 import { createRagRouter } from './features/rag/rag.routes.js';
+import { createLLMProvider } from './features/ai/provider.factory.js';
+import { createHealthHandler, type HealthDependencies } from './core/health/health.controller.js';
+import { SettingsService } from './features/settings/settings.service.js';
+import { SettingsController } from './features/settings/settings.controller.js';
+import { createSettingsRouter } from './features/settings/settings.routes.js';
+import { DashboardService } from './features/dashboard/dashboard.service.js';
+import { DashboardController } from './features/dashboard/dashboard.controller.js';
+import { createDashboardRouter } from './features/dashboard/dashboard.routes.js';
 
 export interface AppDependencies {
   authService?: AuthService;
@@ -51,12 +59,18 @@ export interface AppDependencies {
   sseService?: SseService;
   ragController?: RagController;
   historyService?: ChatHistoryService;
+  settingsService?: SettingsService;
+  dashboardService?: DashboardService;
+  healthDeps?: HealthDependencies;
 }
 
-function createDefaultSearchService(): SearchService {
+function createDefaultSearchService(settingsService: SettingsService): SearchService {
   const searchRepo = new DrizzleSearchRepository();
   const lexicalService = new LexicalSearchService(searchRepo);
-  const semanticService = new SemanticSearchService(searchRepo, createAIProvider());
+  const semanticService = new SemanticSearchService(searchRepo, async (userId) => {
+    const settings = await settingsService.getForUser(userId);
+    return createAIProvider(settings.activeAiProvider);
+  });
   const hybridService = new HybridSearchService(lexicalService, semanticService);
   return new SearchService(lexicalService, semanticService, hybridService);
 }
@@ -80,6 +94,8 @@ export function createApp(deps: AppDependencies = {}): Express {
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
+  app.get('/api/health', createHealthHandler(deps.healthDeps));
+
   app.use('/api', generalLimiter);
 
   app.get('/health', (_req: Request, res: Response) => {
@@ -92,7 +108,7 @@ export function createApp(deps: AppDependencies = {}): Express {
 
   app.get('/api', (_req: Request, res: Response) => {
     res.json({
-      message: 'Welcome to DocuMind API',
+      message: 'Welcome to DocMind API',
       version: '1.0.0',
       security: {
         rateLimiting: 'active',
@@ -132,7 +148,15 @@ export function createApp(deps: AppDependencies = {}): Express {
   const documentController = new DocumentController(documentService);
   app.use('/api/v1/documents', createDocumentsRouter(documentController));
 
-  const searchService = deps.searchService ?? createDefaultSearchService();
+  const settingsService = deps.settingsService ?? new SettingsService();
+  const settingsController = new SettingsController(settingsService);
+  app.use('/api/v1/settings', createSettingsRouter(settingsController));
+
+  const dashboardService = deps.dashboardService ?? new DashboardService();
+  const dashboardController = new DashboardController(dashboardService);
+  app.use('/api/v1/dashboard', createDashboardRouter(dashboardController));
+
+  const searchService = deps.searchService ?? createDefaultSearchService(settingsService);
   const searchController = new SearchController(searchService);
   app.use('/api/v1/search', createSearchRouter(searchController));
 
@@ -140,7 +164,20 @@ export function createApp(deps: AppDependencies = {}): Express {
     deps.historyService ?? new ChatHistoryService(new DrizzleChatHistoryRepository());
   const ragController =
     deps.ragController ??
-    new RagController(new ContextOrchestrator(searchService, historyService, documentRepository));
+    new RagController(
+      new ContextOrchestrator(
+        searchService,
+        historyService,
+        documentRepository,
+        async (userId, providerOverride) => {
+          if (providerOverride) {
+            return createLLMProvider(providerOverride);
+          }
+          const settings = await settingsService.getForUser(userId);
+          return createLLMProvider(settings.activeAiProvider);
+        }
+      )
+    );
   const historyController = new HistoryController(historyService);
 
   app.use('/api/v1/chat', createRagRouter(ragController));

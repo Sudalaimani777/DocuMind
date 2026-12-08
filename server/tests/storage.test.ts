@@ -118,8 +118,8 @@ describe('Milestone 1.4: Ingestion Security & Cloudinary Streaming Storage', () 
 
   describe('SHA-256 Hashing & Per-User Deduplication', () => {
     it('computes deterministic 64-char SHA-256 hex digests', () => {
-      const bufA = Buffer.from('DocuMind binary payload');
-      const bufB = Buffer.from('DocuMind binary payload');
+      const bufA = Buffer.from('DocMind binary payload');
+      const bufB = Buffer.from('DocMind binary payload');
       const bufC = Buffer.from('Different payload');
 
       expect(computeSha256(bufA)).toBe(computeSha256(bufB));

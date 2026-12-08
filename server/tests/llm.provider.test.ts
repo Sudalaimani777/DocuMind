@@ -138,6 +138,77 @@ describe('Pluggable Streaming LLM Engine', () => {
         })
       );
     });
+
+    it('falls back across 2.5-flash -> 2.5-flash-lite -> 3.5-flash-lite -> 3.1-flash-lite on 503/429/404 before first token', async () => {
+      const attemptedModels: string[] = [];
+      const generateContentStream = vi.fn(async ({ model }: { model: string }) => {
+        attemptedModels.push(model);
+        if (model === 'gemini-2.5-flash') {
+          throw new Error(
+            '{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}'
+          );
+        }
+        if (model === 'gemini-2.5-flash-lite') {
+          throw Object.assign(new Error('Rate limit exceeded'), { status: 429 });
+        }
+        if (model === 'gemini-3.5-flash-lite') {
+          throw Object.assign(new Error('Model not found'), { status: 404 });
+        }
+        async function* generator() {
+          yield { text: 'Fallback succeeded' };
+        }
+        return generator();
+      });
+
+      const provider = new GeminiLLMProvider('test-api-key', 'gemini-2.5-flash', {
+        models: { generateContentStream },
+      });
+
+      const tokens: string[] = [];
+      const result = await provider.streamCompletion('Summarize', (t) => {
+        tokens.push(t);
+      });
+
+      expect(result).toBe('Fallback succeeded');
+      expect(tokens).toEqual(['Fallback succeeded']);
+      expect(attemptedModels).toEqual([
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+      ]);
+    });
+
+    it('does not fall back after streaming has started and returns friendly AppError when all models fail', async () => {
+      const afterTokenStream = vi.fn(async () => {
+        async function* generator() {
+          yield { text: 'Partial' };
+          throw Object.assign(new Error('Temporary 503'), { status: 503 });
+        }
+        return generator();
+      });
+
+      const partialProvider = new GeminiLLMProvider('test-api-key', 'gemini-2.5-flash', {
+        models: { generateContentStream: afterTokenStream },
+      });
+
+      await expect(partialProvider.streamCompletion('Test', () => {})).rejects.toThrow(
+        /temporarily experiencing high demand/i
+      );
+      expect(afterTokenStream).toHaveBeenCalledTimes(1);
+
+      const allFailStream = vi.fn(async () => {
+        throw new Error('{"error":{"code":503,"status":"UNAVAILABLE"}}');
+      });
+      const exhaustedProvider = new GeminiLLMProvider('test-api-key', 'gemini-2.5-flash', {
+        models: { generateContentStream: allFailStream },
+      });
+
+      await expect(exhaustedProvider.streamCompletion('Test', () => {})).rejects.toThrow(
+        /temporarily experiencing high demand/i
+      );
+      expect(allFailStream).toHaveBeenCalledTimes(4);
+    });
   });
 
   describe('createLLMProvider', () => {

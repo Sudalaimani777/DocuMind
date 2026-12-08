@@ -1,4 +1,4 @@
-# DocuMind — AI-Powered Document Processing & Intelligent Search Platform
+# DocMind — AI-Powered Document Processing & Intelligent Search Platform
 
 > **Intelligence Beyond Documents**: An enterprise document intelligence platform that extracts multi-format documents, generates vector embeddings, and enables hybrid search and grounded RAG Q&A with verifiable citations.
 
@@ -25,7 +25,7 @@ Organizations accumulate massive volumes of unstructured documents (PDFs, Word d
 2. **Loss of Relational Context**: Flattening tables, slides, and headings into unstructured plain text without coordinates.
 3. **AI Hallucinations**: Generic AI models generating answers without verifiable citations back to the source page or row.
 
-**DocuMind** solves this by combining coordinate-aware multi-format parsers, asynchronous background worker pipelines, PostgreSQL Full-Text Search, `pgvector` semantic similarity, and grounded RAG (Retrieval-Augmented Generation).
+**DocMind** solves this by combining coordinate-aware multi-format parsers, asynchronous background worker pipelines, PostgreSQL Full-Text Search, `pgvector` semantic similarity, and grounded RAG (Retrieval-Augmented Generation).
 
 ---
 
@@ -94,7 +94,7 @@ Organizations accumulate massive volumes of unstructured documents (PDFs, Word d
 ## 📂 Repository Structure
 
 ```
-DocuMind/
+DocMind/
 ├── client/                     # Frontend Application (React 19 + Vite)
 │   ├── docs/                   # Client-specific specifications & guidelines
 │   ├── src/                    # UI features, components, hooks, stores

@@ -1,13 +1,13 @@
-# Development Guidelines & Engineering Standards — DocuMind
+# Development Guidelines & Engineering Standards — DocMind
 
 > **Status**: Production Engineering Standard  
-> **Audience**: All human engineers and AI agents contributing to the DocuMind codebase
+> **Audience**: All human engineers and AI agents contributing to the DocMind codebase
 
 ---
 
 ## 1. Monorepo Principles & Workspace Management
 
-DocuMind is structured as an **npm monorepo** with shared configuration across decoupled packages:
+DocMind is structured as an **npm monorepo** with shared configuration across decoupled packages:
 * Root `package.json` coordinates shared scripts and tooling via `workspaces`.
 * `client/` owns all frontend React code.
 * `server/` owns Express backend API and BullMQ worker code.

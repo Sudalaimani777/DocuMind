@@ -1,5 +1,4 @@
 import { GoogleGenAI } from '@google/genai';
-import pLimit from 'p-limit';
 import { unifiedConfig } from '../../core/config/unifiedConfig.js';
 import {
   assertValid768Embedding,
@@ -8,35 +7,58 @@ import {
 } from './ai.provider.js';
 
 export const GEMINI_EMBEDDING_MODEL = 'gemini-embedding-001';
-const EMBEDDING_CONCURRENCY = 5;
+export const GEMINI_BATCH_SIZE = 32;
+export const GEMINI_REQUEST_TIMEOUT_MS = 45_000;
 
 export interface GeminiEmbeddingClient {
   models: {
     embedContent(params: {
       model: string;
-      contents: string;
-      config?: { outputDimensionality?: number };
+      contents: string | string[];
+      config?: { outputDimensionality?: number; abortSignal?: AbortSignal };
     }): Promise<{
       embeddings?: Array<{ values?: number[] }>;
     }>;
   };
 }
 
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`${label} timed out after ${timeoutMs}ms`)),
+          timeoutMs
+        );
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
 /**
- * Cloud Google Gemini embedding provider using text-embedding-004 (768 dimensions).
+ * Cloud Google Gemini embedding provider using gemini-embedding-001 (768 dimensions).
  */
 export class GeminiAdapter implements AIProvider {
   readonly providerName = 'gemini' as const;
   readonly dimensions = STANDARD_EMBEDDING_DIMENSIONS;
   private readonly apiKey: string;
   private client: GeminiEmbeddingClient | null;
+  private readonly timeoutMs: number;
 
   constructor(
     apiKey: string = unifiedConfig.ai.geminiApiKey ?? '',
-    client?: GeminiEmbeddingClient
+    client?: GeminiEmbeddingClient,
+    timeoutMs: number = GEMINI_REQUEST_TIMEOUT_MS
   ) {
     this.apiKey = apiKey;
     this.client = client ?? null;
+    this.timeoutMs = timeoutMs;
   }
 
   private getClient(): GeminiEmbeddingClient {
@@ -50,11 +72,18 @@ export class GeminiAdapter implements AIProvider {
   }
 
   async generateEmbedding(text: string): Promise<number[]> {
-    const response = await this.getClient().models.embedContent({
-      model: GEMINI_EMBEDDING_MODEL,
-      contents: text,
-      config: { outputDimensionality: STANDARD_EMBEDDING_DIMENSIONS },
-    });
+    const response = await withTimeout(
+      this.getClient().models.embedContent({
+        model: GEMINI_EMBEDDING_MODEL,
+        contents: text,
+        config: {
+          outputDimensionality: STANDARD_EMBEDDING_DIMENSIONS,
+          abortSignal: AbortSignal.timeout(this.timeoutMs),
+        },
+      }),
+      this.timeoutMs,
+      'Gemini embedding request'
+    );
 
     const values = response.embeddings?.[0]?.values;
     return assertValid768Embedding(values, this.providerName);
@@ -62,7 +91,35 @@ export class GeminiAdapter implements AIProvider {
 
   async generateBatchEmbeddings(texts: string[]): Promise<number[][]> {
     if (texts.length === 0) return [];
-    const limit = pLimit(EMBEDDING_CONCURRENCY);
-    return Promise.all(texts.map((text) => limit(() => this.generateEmbedding(text))));
+    const results: number[][] = [];
+
+    for (let offset = 0; offset < texts.length; offset += GEMINI_BATCH_SIZE) {
+      const batch = texts.slice(offset, offset + GEMINI_BATCH_SIZE);
+      const response = await withTimeout(
+        this.getClient().models.embedContent({
+          model: GEMINI_EMBEDDING_MODEL,
+          contents: batch.length === 1 ? batch[0] : batch,
+          config: {
+            outputDimensionality: STANDARD_EMBEDDING_DIMENSIONS,
+            abortSignal: AbortSignal.timeout(this.timeoutMs),
+          },
+        }),
+        this.timeoutMs,
+        'Gemini batch embedding request'
+      );
+
+      const embeddings = response.embeddings ?? [];
+      if (embeddings.length !== batch.length) {
+        throw new Error(
+          `gemini batch embedding count mismatch: expected ${batch.length}, received ${embeddings.length}`
+        );
+      }
+
+      for (const item of embeddings) {
+        results.push(assertValid768Embedding(item.values, this.providerName));
+      }
+    }
+
+    return results;
   }
 }

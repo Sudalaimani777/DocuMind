@@ -6,7 +6,7 @@
 > - `/impeccable` (v4.10 — Mode: `Operate`, Craft Floor, Production Hardening)  
 > - `/design-taste-frontend` (Enterprise Dial Calibration, Anti-Default Discipline)  
 > - `/astryx` (Design System Architecture, Semantic Tokens, Component Primitives)  
-> **Target Application**: DocuMind — AI-Powered Document Intelligence & Grounded Search  
+> **Target Application**: DocMind — AI-Powered Document Intelligence & Grounded Search  
 > **Location**: `client/docs/ENTERPRISE_SAAS_STITCH_GUIDE.md`
 
 ---
@@ -129,7 +129,7 @@ Stitch must generate components that behave like genuine production primitives, 
 * **Dual-Scope Toggle**: Prominent dropdown in top bar: `All Documents (142 files)` vs. `Specific Document`.
 * **Message Feed**:
   * User Message: Right-aligned or left-bordered block with user avatar.
-  * Assistant Message: Left-aligned with DocuMind icon, model badge (`Gemini 1.5 Flash - Grounded RAG`).
+  * Assistant Message: Left-aligned with DocMind icon, model badge (`Gemini 1.5 Flash - Grounded RAG`).
   * **Interactive Citation Badges**: Inline badges rendered as interactive buttons:
     * `[Citation: Quarterly_Report.xlsx, Sheet: Summary, A14:D18]` ↗
     * Hover state: Underline + border color shift to `#FF385C`.
@@ -167,7 +167,7 @@ Copy and paste the block below directly into Stitch's system prompt / instructio
 ```markdown
 SYSTEM INSTRUCTIONS FOR STITCH: ENTERPRISE SAAS DESIGN ENGINE
 
-You are an expert Principal Product Designer generating the complete frontend UI for "DocuMind" — a production-grade AI Document Intelligence Platform.
+You are an expert Principal Product Designer generating the complete frontend UI for "DocMind" — a production-grade AI Document Intelligence Platform.
 
 DO NOT GENERATE A DEMO LANDING PAGE. GENERATE A FUNCTIONAL, OPERATIONAL B2B ENTERPRISE WEB APPLICATION.
 

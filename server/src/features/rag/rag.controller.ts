@@ -34,6 +34,7 @@ export class RagController extends BaseController {
         query: body.query,
         sessionId: body.sessionId,
         documentId: body.documentId,
+        provider: body.provider,
         signal: abortController.signal,
         onStreamStart: () => {
           streamStarted = true;

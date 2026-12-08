@@ -27,7 +27,7 @@ export function AuthSplitLayout({
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
   if (isAuthenticated) {
-    return <Navigate to="/library" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return (

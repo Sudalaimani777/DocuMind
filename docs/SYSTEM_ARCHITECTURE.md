@@ -1,4 +1,4 @@
-# System Architecture Specification — DocuMind
+# System Architecture Specification — DocMind
 
 > **Status**: Production Architecture Blueprint  
 > **Target Audience**: Systems Engineers, Architects, and Tech Leads
@@ -7,7 +7,7 @@
 
 ## 1. System Topology & Architectural Tiers
 
-DocuMind is designed around a **modular, feature-based decoupled architecture** ensuring strict separation between synchronous HTTP user transactions, long-running asynchronous worker pipelines, persistent relational/vector storage, and external AI providers.
+DocMind is designed around a **modular, feature-based decoupled architecture** ensuring strict separation between synchronous HTTP user transactions, long-running asynchronous worker pipelines, persistent relational/vector storage, and external AI providers.
 
 ```
 ┌────────────────────────────────────────────────────────┐
@@ -89,7 +89,7 @@ sequenceDiagram
 
 ## 3. Intelligent Search & Retrieval Architecture
 
-DocuMind avoids single-method retrieval by executing a **parallel hybrid retrieval pipeline** fusing full-text lexical ranking with high-dimensional vector similarity.
+DocMind avoids single-method retrieval by executing a **parallel hybrid retrieval pipeline** fusing full-text lexical ranking with high-dimensional vector similarity.
 
 ```mermaid
 flowchart TD
@@ -144,7 +144,7 @@ sequenceDiagram
 
 ## 5. Pluggable AI Engine Architecture
 
-To guarantee flexibility and zero lock-in, DocuMind defines a clean provider interface:
+To guarantee flexibility and zero lock-in, DocMind defines a clean provider interface:
 
 ```typescript
 export interface EmbeddingProvider {

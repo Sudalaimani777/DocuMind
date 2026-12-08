@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Loader2 } from 'lucide-react';
-import type { CitationDTO } from '@documind/shared';
+import type { AIProviderType, CitationDTO } from '@documind/shared';
 import { PageMessageRail } from '../../../components/ui/message-scroller';
 import { useAuthStore } from '../../../core/store/authStore';
 import { useDocumentsQuery } from '../../documents/hooks/useDocuments';
@@ -233,7 +233,7 @@ export function ChatView() {
     });
   };
 
-  const handleSubmit = async (query: string) => {
+  const handleSubmit = async (query: string, provider?: AIProviderType) => {
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -246,6 +246,7 @@ export function ChatView() {
           query,
           sessionId: activeSessionId ?? undefined,
           documentId: scopedDocumentId ?? undefined,
+          ...(provider ? { provider } : {}),
         },
         {
           onToken: (token) => {
@@ -354,7 +355,7 @@ export function ChatView() {
         <div className="sticky bottom-0 z-10 bg-surface pt-2 pb-3">
           <ChatComposer
             isStreaming={isStreaming}
-            onSubmit={(q) => void handleSubmit(q)}
+            onSubmit={(q, provider) => void handleSubmit(q, provider)}
             onStop={handleStop}
           />
         </div>

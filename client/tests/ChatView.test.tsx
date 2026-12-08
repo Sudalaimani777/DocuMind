@@ -8,6 +8,7 @@ import { ChatView } from '../src/features/chat/views/ChatView';
 import { useChatStore } from '../src/features/chat/store/chatStore';
 import * as chatApi from '../src/features/chat/api/chat.api';
 import * as documentsApi from '../src/features/documents/api/documents.api';
+import * as settingsApi from '../src/features/settings/api/settings.api';
 
 const SAMPLE_DOCUMENTS: DocumentDTO[] = [
   {
@@ -339,5 +340,54 @@ describe('ChatView (Stitch Editorial RAG Assistant & Source Verification)', () =
     expect(
       screen.getByRole('button', { name: /Inspect citation 2: Master Services Agreement/i })
     ).toBeInTheDocument();
+  });
+
+  it('persists AI model toggle via updateSettings and forwards provider to streamRagChat', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(settingsApi, 'fetchSettings').mockResolvedValue({
+      userId: 'user-1',
+      activeAiProvider: 'gemini',
+      chunkSize: 600,
+      chunkOverlap: 100,
+      updatedAt: '2026-11-27T10:00:00.000Z',
+    });
+    const updateSpy = vi.spyOn(settingsApi, 'updateSettings').mockResolvedValue({
+      userId: 'user-1',
+      activeAiProvider: 'ollama',
+      chunkSize: 600,
+      chunkOverlap: 100,
+      updatedAt: '2026-11-27T10:05:00.000Z',
+    });
+    const streamSpy = vi
+      .spyOn(chatApi, 'streamRagChat')
+      .mockImplementation(async (_payload, handlers) => {
+        handlers.onToken('Local answer');
+        handlers.onDone({ sessionId: 'sess-ollama-1', messageId: 'msg-ollama-1' });
+      });
+
+    renderChatView('/chat');
+
+    const modelBtn = await screen.findByRole('button', { name: /Choose model/i });
+    await user.click(modelBtn);
+    await user.click(await screen.findByRole('option', { name: /Ollama \(Local\)/i }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith({
+        activeAiProvider: 'ollama',
+        chunkSize: 600,
+        chunkOverlap: 100,
+      });
+    });
+
+    await user.type(screen.getByPlaceholderText(/Ask a question about your documents/i), 'Test');
+    await user.click(screen.getByRole('button', { name: 'Ask' }));
+
+    await waitFor(() => {
+      expect(streamSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ query: 'Test', provider: 'ollama' }),
+        expect.any(Object),
+        expect.any(AbortSignal)
+      );
+    });
   });
 });

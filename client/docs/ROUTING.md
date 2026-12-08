@@ -1,4 +1,4 @@
-# Frontend Client Routing & Navigation — DocuMind
+# Frontend Client Routing & Navigation — DocMind
 
 > **Package**: `client/src/app/`  
 > **Router**: React Router v6+ (Data Router / `createBrowserRouter`)
@@ -7,7 +7,7 @@
 
 ## 1. Route Map & View Registry
 
-DocuMind uses a clean nested route hierarchy separating public authentication from protected application views wrapped inside `<AuthGuard>` and persistent `<AppShell>` layouts:
+DocMind uses a clean nested route hierarchy separating public authentication from protected application views wrapped inside `<AuthGuard>` and persistent `<AppShell>` layouts:
 
 ```
 Public Routes:

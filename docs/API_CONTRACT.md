@@ -1,4 +1,4 @@
-# API Contract & Endpoint Specification — DocuMind
+# API Contract & Endpoint Specification — DocMind
 
 > **Base URL**: `http://localhost:5000/api`  
 > **Protocol**: HTTP/1.1 (REST) + Server-Sent Events (SSE)  

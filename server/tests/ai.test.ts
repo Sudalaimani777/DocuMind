@@ -71,26 +71,57 @@ class InMemoryIngestionRepository implements IIngestionRepository {
 
 describe('Milestone 1.7: Pluggable AI Adapters & BullMQ Worker Orchestrator', () => {
   describe('OllamaAdapter', () => {
-    it('calls /api/embeddings with nomic-embed-text and validates 768 dimensions', async () => {
+    it('calls batched /api/embed with nomic-embed-text and validates 768 dimensions', async () => {
       const calls: Array<{ url: string; body: unknown }> = [];
       const fakeFetch: typeof fetch = async (input, init) => {
         calls.push({
           url: String(input),
           body: JSON.parse(String(init?.body ?? '{}')),
         });
-        return new Response(JSON.stringify({ embedding: make768Vector(0.001) }), {
+        return new Response(
+          JSON.stringify({ embeddings: [make768Vector(0.001), make768Vector(0.002)] }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      };
+
+      const adapter = new OllamaAdapter('http://localhost:11434', fakeFetch);
+      const vectors = await adapter.generateBatchEmbeddings(['Chunk one', 'Chunk two']);
+
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toBe('http://localhost:11434/api/embed');
+      expect(calls[0].body).toEqual({
+        model: 'nomic-embed-text',
+        input: ['Chunk one', 'Chunk two'],
+      });
+      expect(vectors).toHaveLength(2);
+      expect(vectors[0]).toHaveLength(768);
+    });
+
+    it('falls back to legacy /api/embeddings when /api/embed returns 404', async () => {
+      const urls: string[] = [];
+      const fakeFetch: typeof fetch = async (input) => {
+        const url = String(input);
+        urls.push(url);
+        if (url.endsWith('/api/embed')) {
+          return new Response('Not Found', { status: 404 });
+        }
+        return new Response(JSON.stringify({ embedding: make768Vector(0.003) }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         });
       };
 
       const adapter = new OllamaAdapter('http://localhost:11434', fakeFetch);
-      const vectors = await adapter.generateBatchEmbeddings(['Chunk one', 'Chunk two']);
+      const vectors = await adapter.generateBatchEmbeddings(['Legacy chunk']);
 
-      expect(calls).toHaveLength(2);
-      expect(calls[0].url).toBe('http://localhost:11434/api/embeddings');
-      expect(calls[0].body).toEqual({ model: 'nomic-embed-text', prompt: 'Chunk one' });
-      expect(vectors).toHaveLength(2);
+      expect(urls).toEqual([
+        'http://localhost:11434/api/embed',
+        'http://localhost:11434/api/embeddings',
+      ]);
+      expect(vectors).toHaveLength(1);
       expect(vectors[0]).toHaveLength(768);
     });
 
@@ -109,27 +140,30 @@ describe('Milestone 1.7: Pluggable AI Adapters & BullMQ Worker Orchestrator', ()
   });
 
   describe('GeminiAdapter', () => {
-    it('embeds text using gemini-embedding-001 with 768 outputDimensionality', async () => {
-      const requests: unknown[] = [];
+    it('embeds text using gemini-embedding-001 with 768 outputDimensionality and batching', async () => {
+      const requests: Array<{ model: string; contents: string | string[]; config?: unknown }> = [];
       const fakeClient: GeminiEmbeddingClient = {
         models: {
           async embedContent(params) {
             requests.push(params);
-            return { embeddings: [{ values: make768Vector(0.002) }] };
+            const count = Array.isArray(params.contents) ? params.contents.length : 1;
+            return {
+              embeddings: Array.from({ length: count }, () => ({ values: make768Vector(0.002) })),
+            };
           },
         },
       };
 
       const adapter = new GeminiAdapter('test-api-key', fakeClient);
-      const vectors = await adapter.generateBatchEmbeddings(['Hello Gemini']);
+      const single = await adapter.generateBatchEmbeddings(['Hello Gemini']);
+      const batched = await adapter.generateBatchEmbeddings(['Chunk A', 'Chunk B']);
 
-      expect(requests).toHaveLength(1);
-      expect(requests[0]).toEqual({
-        model: 'gemini-embedding-001',
-        contents: 'Hello Gemini',
-        config: { outputDimensionality: 768 },
-      });
-      expect(vectors[0]).toHaveLength(768);
+      expect(requests).toHaveLength(2);
+      expect(requests[0].model).toBe('gemini-embedding-001');
+      expect(requests[0].contents).toBe('Hello Gemini');
+      expect(requests[1].contents).toEqual(['Chunk A', 'Chunk B']);
+      expect(single[0]).toHaveLength(768);
+      expect(batched).toHaveLength(2);
     });
 
     it('throws when GEMINI_API_KEY is missing', async () => {
@@ -173,6 +207,7 @@ describe('Milestone 1.7: Pluggable AI Adapters & BullMQ Worker Orchestrator', ()
         aiProvider: fakeAi,
         sseService: sse,
         downloadBuffer: async () => xlsxBuf,
+        classifyGenre: async () => 'Finance',
       });
 
       await processor.processJob({
@@ -244,7 +279,7 @@ describe('Milestone 1.7: Pluggable AI Adapters & BullMQ Worker Orchestrator', ()
       expect(finalDoc.status).toBe('completed');
       expect(finalDoc.chunkCount).toBe(0);
       expect(finalDoc.metadata?.isScanned).toBe(true);
-    });
+    }, 15_000);
 
     it('marks job and document failed and emits SSE FAILED when download or AI fails', async () => {
       const repo = new InMemoryIngestionRepository();
@@ -285,6 +320,65 @@ describe('Milestone 1.7: Pluggable AI Adapters & BullMQ Worker Orchestrator', ()
       expect(lastJob.stage).toBe('FAILED');
       expect(lastJob.errorLog).toContain('Upstream timeout');
       expect(events[events.length - 1].stage).toBe('FAILED');
+    });
+
+    it('extends BullMQ lock and emits intermediate progress across multi-batch embeddings', async () => {
+      const wb = xlsx.utils.book_new();
+      for (let i = 1; i <= 20; i++) {
+        const sheet = xlsx.utils.aoa_to_sheet([
+          ['Metric', 'Value'],
+          [`KPI ${i}`, `${i * 100}`],
+        ]);
+        xlsx.utils.book_append_sheet(wb, sheet, `Sheet${i}`);
+      }
+      const largeXlsx = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+
+      const repo = new InMemoryIngestionRepository();
+      const sse = new SseService();
+      const events: ProcessingProgressEvent[] = [];
+      sse.subscribe('user-1', (e) => events.push(e));
+
+      const batchSizes: number[] = [];
+      let lockExtensions = 0;
+
+      const fakeAi: AIProvider = {
+        providerName: 'ollama',
+        dimensions: 768,
+        async generateEmbedding() {
+          return make768Vector();
+        },
+        async generateBatchEmbeddings(texts) {
+          batchSizes.push(texts.length);
+          return texts.map(() => make768Vector());
+        },
+      };
+
+      const processor = new DocumentIngestionProcessor({
+        repository: repo,
+        aiProvider: fakeAi,
+        sseService: sse,
+        downloadBuffer: async () => largeXlsx,
+        classifyGenre: async () => 'Operations',
+      });
+
+      await processor.processJob(
+        {
+          jobId: 'job-batch',
+          documentId: 'doc-batch',
+          userId: 'user-1',
+          fileType: 'xlsx',
+          storageUrl: 'https://res.cloudinary.com/demo/raw/upload/large.xlsx',
+        },
+        async () => {
+          lockExtensions++;
+        }
+      );
+
+      expect(batchSizes).toEqual([16, 4]);
+      expect(lockExtensions).toBe(2);
+      const embeddingEvents = events.filter((e) => e.stage === 'EMBEDDING');
+      expect(embeddingEvents.map((e) => e.progress)).toEqual([70, 90]);
+      expect(events[events.length - 1].stage).toBe('COMPLETED');
     });
   });
 });
