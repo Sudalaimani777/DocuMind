@@ -1,6 +1,6 @@
 import { unifiedConfig } from '../../core/config/unifiedConfig.js';
 import { AppError } from '../../core/errors/AppError.js';
-import type { LLMProvider } from './llm.provider.js';
+import type { LLMCompletionOptions, LLMProvider } from './llm.provider.js';
 
 interface OllamaGenerateChunk {
   response?: string;
@@ -30,7 +30,8 @@ export class OllamaLLMProvider implements LLMProvider {
   async streamCompletion(
     prompt: string,
     onChunk: (text: string) => void | Promise<void>,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    options?: LLMCompletionOptions
   ): Promise<string> {
     const response = await this.fetchImpl(`${this.baseUrl}/api/generate`, {
       method: 'POST',
@@ -39,6 +40,7 @@ export class OllamaLLMProvider implements LLMProvider {
         model: this.model,
         prompt,
         stream: true,
+        ...(options?.disableThinking ? { think: false } : {}),
       }),
       signal,
     });

@@ -9,12 +9,6 @@ import { toast } from '../../../components/ui/toast';
 import {
   FileUpload,
   FileUploadDropzone,
-  FileUploadItem,
-  FileUploadItemDelete,
-  FileUploadItemMetadata,
-  FileUploadItemPreview,
-  FileUploadItemProgress,
-  FileUploadList,
   FileUploadTrigger,
 } from '../../../components/ui/file-upload';
 import { MercuryUpload } from '../../../components/ui/mercury-upload';
@@ -176,33 +170,6 @@ export function UploadDropzone({
             )}
           />
         </FileUploadDropzone>
-
-        <FileUploadList orientation="horizontal" className="pt-1">
-          {files.map((file, index) => (
-            <FileUploadItem
-              key={`${file.name}-${file.size}-${index}`}
-              value={file}
-              className="p-0 relative border-outline bg-surface rounded-md"
-            >
-              <FileUploadItemPreview className="size-16 rounded-md [&>svg]:size-8">
-                <FileUploadItemProgress variant="circular" size={36} />
-              </FileUploadItemPreview>
-              <FileUploadItemMetadata className="sr-only" />
-              <FileUploadItemDelete
-                render={(deleteProps) => (
-                  <button
-                    type="button"
-                    aria-label={`Remove ${file.name}`}
-                    {...deleteProps}
-                    className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-secondary text-on-secondary hover:bg-primary flex items-center justify-center shadow-xs transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
-                  >
-                    <X className="size-3" aria-hidden="true" />
-                  </button>
-                )}
-              />
-            </FileUploadItem>
-          ))}
-        </FileUploadList>
       </FileUpload>
 
       {queue.length > 0 ? (

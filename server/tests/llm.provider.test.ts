@@ -68,6 +68,40 @@ describe('Pluggable Streaming LLM Engine', () => {
 
       await expect(provider.streamCompletion('Say hello', () => {})).rejects.toThrow(AppError);
     });
+
+    it('sends think: false in POST /api/generate body when disableThinking is true and omits think when options is omitted', async () => {
+      const mockFetch = vi.fn<typeof fetch>().mockImplementation(async () =>
+        new Response(createNdjsonStream(['{"response":"OK","done":true}\n']), {
+          status: 200,
+          headers: { 'Content-Type': 'application/x-ndjson' },
+        })
+      );
+
+      const provider = new OllamaLLMProvider('http://localhost:11434', 'qwen3:8b', mockFetch);
+
+      await provider.streamCompletion('Classify this', () => {}, undefined, {
+        disableThinking: true,
+      });
+
+      const [, initWithThinkingDisabled] = mockFetch.mock.calls[0]!;
+      expect(JSON.parse(initWithThinkingDisabled?.body as string)).toEqual({
+        model: 'qwen3:8b',
+        prompt: 'Classify this',
+        stream: true,
+        think: false,
+      });
+
+      await provider.streamCompletion('Classify this too', () => {});
+
+      const [, initWithoutOptions] = mockFetch.mock.calls[1]!;
+      const bodyWithoutOptions = JSON.parse(initWithoutOptions?.body as string);
+      expect(bodyWithoutOptions).toEqual({
+        model: 'qwen3:8b',
+        prompt: 'Classify this too',
+        stream: true,
+      });
+      expect('think' in bodyWithoutOptions).toBe(false);
+    });
   });
 
   describe('GeminiLLMProvider', () => {

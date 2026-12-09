@@ -4,6 +4,7 @@ import { createApp } from '../src/app.js';
 import { ACCESS_TOKEN_COOKIE, signAccessToken } from '../src/core/utils/jwt.js';
 import {
   classifyDocumentGenre,
+  GENRE_CLASSIFICATION_TIMEOUT_MS,
   normalizeGenreLabel,
 } from '../src/features/processing/genre.classifier.js';
 import { AuthService } from '../src/features/auth/auth.service.js';
@@ -51,6 +52,51 @@ describe('AI Genre Classifier & Profile Media Security', () => {
       },
     });
     expect(fallback).toBe('General');
+  });
+
+  it('passes { disableThinking: true } as the 4th argument to llmProvider.streamCompletion', async () => {
+    const streamCompletion = vi.fn(async (_prompt, onChunk) => {
+      await onChunk('Technology');
+      return 'Technology';
+    });
+
+    const genre = await classifyDocumentGenre({
+      excerpt: 'Kubernetes cluster ingress controller and container runtime architecture.',
+      llmProvider: {
+        providerName: 'ollama',
+        streamCompletion,
+      },
+    });
+
+    expect(genre).toBe('Technology');
+    expect(streamCompletion).toHaveBeenCalledTimes(1);
+    expect(streamCompletion.mock.calls[0]?.[3]).toEqual({ disableThinking: true });
+  });
+
+  it('uses >= 25000ms timeout and logs a warning via console.warn when classification fails or times out', async () => {
+    expect(GENRE_CLASSIFICATION_TIMEOUT_MS).toBeGreaterThanOrEqual(25000);
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const err = new Error('Request aborted');
+      const genre = await classifyDocumentGenre({
+        excerpt: 'Some document excerpt for timeout test.',
+        llmProvider: {
+          providerName: 'ollama',
+          async streamCompletion() {
+            throw err;
+          },
+        },
+      });
+
+      expect(genre).toBe('General');
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[GenreClassifier] Classification failed or timed out:',
+        err
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 
   it('rejects spoofed or SVG files on POST /api/v1/auth/me/media and persists valid PNG', async () => {
