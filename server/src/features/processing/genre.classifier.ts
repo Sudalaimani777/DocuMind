@@ -11,7 +11,7 @@ export const ALLOWED_GENRES: readonly DocumentGenre[] = [
   'General',
 ] as const;
 
-const GENRE_CLASSIFICATION_TIMEOUT_MS = 8000;
+export const GENRE_CLASSIFICATION_TIMEOUT_MS = 25000;
 const MAX_EXCERPT_CHARS = 1500;
 
 export function normalizeGenreLabel(raw: string): DocumentGenre {
@@ -58,10 +58,12 @@ export async function classifyDocumentGenre(params: {
       (chunk) => {
         output += chunk;
       },
-      controller.signal
+      controller.signal,
+      { disableThinking: true }
     );
     return normalizeGenreLabel(output);
-  } catch {
+  } catch (err) {
+    console.warn('[GenreClassifier] Classification failed or timed out:', err);
     return 'General';
   } finally {
     clearTimeout(timer);
