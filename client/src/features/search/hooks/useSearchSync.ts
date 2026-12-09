@@ -4,7 +4,7 @@ import type { DocumentFormat, SearchMode } from '@documind/shared';
 import { useSearchStore } from '../store/searchStore';
 
 const VALID_MODES = new Set<SearchMode>(['hybrid', 'semantic', 'keyword']);
-const VALID_FORMATS = new Set<DocumentFormat>(['pdf', 'docx', 'xlsx', 'pptx']);
+const VALID_FORMATS = new Set<DocumentFormat>(['pdf', 'docx', 'xlsx', 'pptx', 'md', 'txt', 'csv']);
 const SEARCH_DEBOUNCE_MS = 300;
 
 function parseMode(value: string | null): SearchMode {

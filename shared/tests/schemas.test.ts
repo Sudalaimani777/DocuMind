@@ -5,6 +5,7 @@ import {
   documentUploadQuerySchema,
   paginationSchema,
   uuidParamSchema,
+  documentFormatSchema,
   searchQuerySchema,
   ragChatRequestSchema,
   chatSessionsQuerySchema,
@@ -220,6 +221,16 @@ describe('Shared Zod Schemas', () => {
     });
   });
 
+  describe('documentFormatSchema', () => {
+    it('accepts md, txt, and csv in documentFormatSchema and rejects image formats', () => {
+      expect(documentFormatSchema.parse('md')).toBe('md');
+      expect(documentFormatSchema.parse('txt')).toBe('txt');
+      expect(documentFormatSchema.parse('csv')).toBe('csv');
+      expect(() => documentFormatSchema.parse('png')).toThrow();
+      expect(() => documentFormatSchema.parse('jpg')).toThrow();
+    });
+  });
+
   describe('searchQuerySchema', () => {
     it('trims q and applies default mode=hybrid and limit=10', () => {
       const result = searchQuerySchema.safeParse({ q: '  revenue growth  ' });
@@ -250,6 +261,18 @@ describe('Shared Zod Schemas', () => {
         expect(result.data.startDate).toBeInstanceOf(Date);
         expect(result.data.endDate).toBeInstanceOf(Date);
       }
+    });
+
+    it('accepts md, txt, and csv formats and rejects image formats', () => {
+      for (const format of ['md', 'txt', 'csv'] as const) {
+        const result = searchQuerySchema.safeParse({ q: 'notes', format });
+        expect(result.success).toBe(true);
+        if (result.success) {
+          expect(result.data.format).toBe(format);
+        }
+      }
+      expect(searchQuerySchema.safeParse({ q: 'notes', format: 'png' }).success).toBe(false);
+      expect(searchQuerySchema.safeParse({ q: 'notes', format: 'jpg' }).success).toBe(false);
     });
 
     it('rejects empty query, query over 300 chars, invalid limit, or startDate after endDate', () => {

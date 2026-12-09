@@ -86,9 +86,9 @@ describe('Milestone 1.4: Ingestion Security & Cloudinary Streaming Storage', () 
 
       const res = await request(app)
         .post('/upload')
-        .attach('files', Buffer.from('plain text'), {
-          filename: 'notes.txt',
-          contentType: 'text/plain',
+        .attach('files', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), {
+          filename: 'photo.png',
+          contentType: 'image/png',
         });
 
       expect(res.status).toBe(400);

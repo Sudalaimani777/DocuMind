@@ -1,4 +1,4 @@
-import { FileSpreadsheet, FileText, FileType, Presentation } from 'lucide-react';
+import { FileCode, FileSpreadsheet, FileText, FileType, Presentation } from 'lucide-react';
 import { cn } from '../../../core/lib/utils';
 
 interface FormatConfig {
@@ -32,6 +32,24 @@ const FORMAT_MAP: Record<string, FormatConfig> = {
     pillClass: 'bg-pptx-bg text-pptx-text border-pptx-border',
     iconClass: 'text-pptx-text',
     Icon: Presentation,
+  },
+  md: {
+    label: 'MD',
+    pillClass: 'bg-md-bg text-md-text border-md-border',
+    iconClass: 'text-md-text',
+    Icon: FileCode,
+  },
+  txt: {
+    label: 'TXT',
+    pillClass: 'bg-txt-bg text-txt-text border-txt-border',
+    iconClass: 'text-txt-text',
+    Icon: FileText,
+  },
+  csv: {
+    label: 'CSV',
+    pillClass: 'bg-csv-bg text-csv-text border-csv-border',
+    iconClass: 'text-csv-text',
+    Icon: FileSpreadsheet,
   },
 };
 

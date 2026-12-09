@@ -1,27 +1,8 @@
 import * as xlsx from 'xlsx';
 import type { ExtractedSegment, ExtractionResult } from './extractor.types.js';
+import { formatCell, rowsToMarkdownTable } from './table.helper.js';
 
 const ROWS_PER_SEGMENT = 20;
-
-function formatCell(cell: unknown): string {
-  if (cell === null || cell === undefined) return '';
-  return String(cell).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
-}
-
-function rowsToMarkdownTable(rows: unknown[][]): string {
-  if (rows.length === 0) return '';
-  const colCount = Math.max(...rows.map((r) => r.length));
-  if (colCount === 0) return '';
-
-  const formatRow = (row: unknown[]) =>
-    `| ${Array.from({ length: colCount }, (_, i) => formatCell(row[i])).join(' | ')} |`;
-
-  const lines = [formatRow(rows[0]), `| ${Array(colCount).fill('---').join(' | ')} |`];
-  for (let i = 1; i < rows.length; i++) {
-    lines.push(formatRow(rows[i]));
-  }
-  return lines.join('\n');
-}
 
 /**
  * Extracts worksheets from an XLSX buffer as Markdown tables with sheetName and row coordinates.

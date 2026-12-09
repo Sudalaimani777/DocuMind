@@ -6,11 +6,24 @@ import { BadRequestError } from '../errors/AppError.js';
 export const MAX_UPLOAD_FILE_SIZE_BYTES = 25 * 1024 * 1024;
 export const MAX_UPLOAD_FILE_COUNT = 5;
 
-export const ALLOWED_DOCUMENT_MIME_MAP: Record<string, DocumentFormat> = {
+export const BINARY_DOCUMENT_MIME_MAP: Record<string, DocumentFormat> = {
   'application/pdf': 'pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+};
+
+export const ALLOWED_TEXT_MIME_MAP: Record<string, DocumentFormat> = {
+  'text/markdown': 'md',
+  'text/x-markdown': 'md',
+  'text/plain': 'txt',
+  'text/csv': 'csv',
+  'application/csv': 'csv',
+};
+
+export const ALLOWED_DOCUMENT_MIME_MAP: Record<string, DocumentFormat> = {
+  ...BINARY_DOCUMENT_MIME_MAP,
+  ...ALLOWED_TEXT_MIME_MAP,
 };
 
 const upload = multer({
@@ -23,7 +36,7 @@ const upload = multer({
     if (!ALLOWED_DOCUMENT_MIME_MAP[file.mimetype]) {
       callback(
         new BadRequestError(
-          `Unsupported file type "${file.mimetype}". Allowed formats: PDF, DOCX, XLSX, PPTX.`
+          `Unsupported file type "${file.mimetype}". Allowed formats: PDF, DOCX, XLSX, PPTX, MD, TXT, CSV.`
         )
       );
       return;

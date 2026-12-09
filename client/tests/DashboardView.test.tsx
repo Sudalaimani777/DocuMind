@@ -32,7 +32,7 @@ describe('DashboardView', () => {
       totalDocuments: 8,
       totalChunks: 320,
       totalStorageBytes: 2 * 1024 * 1024,
-      formatDistribution: { pdf: 5, docx: 2, xlsx: 1, pptx: 0 },
+      formatDistribution: { pdf: 5, docx: 2, xlsx: 1, pptx: 0, md: 2, txt: 1, csv: 3 },
       genreDistribution: {
         Technology: 3,
         Science: 2,
@@ -83,6 +83,9 @@ describe('DashboardView', () => {
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByText('Documents by Topic')).toBeInTheDocument();
     expect(screen.getByText('Documents by File Type')).toBeInTheDocument();
+    expect(screen.getByText('Markdown')).toBeInTheDocument();
+    expect(screen.getByText('Plain Text')).toBeInTheDocument();
+    expect(screen.getByText('CSV')).toBeInTheDocument();
     expect(screen.getByText('Technology')).toBeInTheDocument();
     expect(screen.getByText('2.0 MB')).toBeInTheDocument();
     expect(screen.queryByText('Processing Documents')).not.toBeInTheDocument();
