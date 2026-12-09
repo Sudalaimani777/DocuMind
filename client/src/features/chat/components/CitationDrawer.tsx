@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import DOMPurify from 'dompurify';
-import { X } from 'lucide-react';
+import { Eye, X } from 'lucide-react';
 import type { CitationDTO } from '@documind/shared';
 import { Drawer } from '../../../components/layout/Drawer';
 import { formatCoordinates } from '../../../core/lib/formatCoordinates';
 import { FormatBadge } from '../../documents/components/FormatBadge';
+import { useDocumentViewerStore } from '../../documents/stores/useDocumentViewerStore';
 
 interface CitationDrawerProps {
   citation: CitationDTO | null;
@@ -16,6 +17,7 @@ interface CitationDrawerProps {
  * similarity percentage, and a DOMPurify-sanitized verbatim source excerpt.
  */
 export function CitationDrawer({ citation, onClose }: CitationDrawerProps) {
+  const openViewer = useDocumentViewerStore((s) => s.openViewer);
   const coordinateLabel = citation ? formatCoordinates(citation.coordinates) : '';
   const similarityPercent = citation ? Math.round(citation.similarity * 100) : 0;
 
@@ -90,7 +92,22 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps) {
             </div>
           </div>
 
-          <footer className="flex items-center justify-end gap-15 pt-20 border-t border-outline">
+          <footer className="flex items-center justify-between gap-15 pt-20 border-t border-outline">
+            <button
+              type="button"
+              onClick={() =>
+                openViewer({
+                  documentId: citation.documentId,
+                  chunkId: citation.chunkId,
+                  coordinates: citation.coordinates,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-15 py-2.5 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-subtle font-t04 text-t04-medium transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+            >
+              <Eye className="w-4 h-4" aria-hidden="true" />
+              <span>Open in Viewer</span>
+            </button>
+
             <button
               type="button"
               onClick={onClose}

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ChatMessageDTO, CitationDTO, DocumentDTO } from '@documind/shared';
 import { ChatView } from '../src/features/chat/views/ChatView';
 import { useChatStore } from '../src/features/chat/store/chatStore';
+import { useDocumentViewerStore } from '../src/features/documents/stores/useDocumentViewerStore';
 import * as chatApi from '../src/features/chat/api/chat.api';
 import * as documentsApi from '../src/features/documents/api/documents.api';
 import * as settingsApi from '../src/features/settings/api/settings.api';
@@ -72,6 +73,7 @@ function renderChatView(initialEntry = '/chat') {
 describe('ChatView (Stitch Editorial RAG Assistant & Source Verification)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    useDocumentViewerStore.getState().closeViewer();
     useChatStore.setState({
       activeSessionId: null,
       scopedDocumentId: null,
@@ -389,5 +391,36 @@ describe('ChatView (Stitch Editorial RAG Assistant & Source Verification)', () =
         expect.any(AbortSignal)
       );
     });
+  });
+
+  it('opens DocumentViewerStore with citation coordinates when clicking "Open in Viewer" in CitationDrawer', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(chatApi, 'streamRagChat').mockImplementation(async (_payload, handlers) => {
+      handlers.onToken('Revenue grew 24% [1].');
+      handlers.onCitation(SAMPLE_CITATION);
+      handlers.onDone({ sessionId: 'sess-123', messageId: 'msg-1' });
+    });
+
+    renderChatView('/chat');
+
+    const input = await screen.findByPlaceholderText(
+      /Ask a question about your documents/i
+    );
+    await user.type(input, 'Summarize revenue{Enter}');
+
+    const citationButton = await screen.findByRole('button', {
+      name: /Inspect citation 1: Q3 Financial Report/i,
+    });
+    await user.click(citationButton);
+
+    const drawer = await screen.findByRole('dialog');
+    const openViewerBtn = within(drawer).getByRole('button', { name: /Open in Viewer/i });
+    await user.click(openViewerBtn);
+
+    const viewerState = useDocumentViewerStore.getState();
+    expect(viewerState.isOpen).toBe(true);
+    expect(viewerState.documentId).toBe(SAMPLE_CITATION.documentId);
+    expect(viewerState.targetChunkId).toBe(SAMPLE_CITATION.chunkId);
+    expect(viewerState.targetCoordinates).toEqual(SAMPLE_CITATION.coordinates);
   });
 });

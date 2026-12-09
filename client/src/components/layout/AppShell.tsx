@@ -16,6 +16,7 @@ import { useAuthStore } from '../../core/store/authStore';
 import { useProcessingEvents } from '../../features/documents/hooks/useDocuments';
 import { useSearchStore } from '../../features/search/store/searchStore';
 import { CommandPalette } from './CommandPalette';
+import { DocumentViewerModal } from '../../features/documents/components/DocumentViewerModal';
 
 interface NavItem {
   to: string;
@@ -232,6 +233,7 @@ export function AppShell() {
         </main>
       </div>
       <CommandPalette />
+      <DocumentViewerModal />
     </div>
   );
 }

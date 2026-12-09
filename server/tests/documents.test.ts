@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import crypto from 'node:crypto';
 import { Writable } from 'node:stream';
@@ -222,6 +222,10 @@ describe('Milestone 1.8.1: Document Management APIs (/api/v1/documents)', () => 
     app = createApp({ documentService, sseService });
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   describe('POST /api/v1/documents/upload', () => {
     it('requires authentication (401 without cookie)', async () => {
       const res = await request(app)
@@ -374,6 +378,109 @@ describe('Milestone 1.8.1: Document Management APIs (/api/v1/documents)', () => 
       expect(ownerDel.body.data.deletedId).toBe(docId);
       expect(deletedPublicIds).toHaveLength(1);
       expect(repo.docs.has(docId)).toBe(false);
+    });
+  });
+
+  describe('GET /api/v1/documents/:id/raw', () => {
+    it('returns 200 with inline Content-Disposition, strict MIME, nosniff, and Cache-Control for an owned document', async () => {
+      const uploadRes = await request(app)
+        .post('/api/v1/documents/upload')
+        .set('Cookie', makeAuthCookie(user1Id))
+        .attach('files', validPdfBuffer, {
+          filename: 'report.pdf',
+          contentType: 'application/pdf',
+        });
+      const docId = uploadRes.body.data.documentId as string;
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(new Response(validPdfBuffer, { status: 200 }));
+
+      const res = await request(app)
+        .get(`/api/v1/documents/${docId}/raw`)
+        .set('Cookie', makeAuthCookie(user1Id));
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('application/pdf');
+      expect(res.headers['content-disposition']).toBe('inline; filename="report.pdf"');
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      expect(res.headers['cache-control']).toBe('private, max-age=300');
+      expect(Buffer.from(res.body)).toEqual(validPdfBuffer);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns Content-Disposition: attachment when ?download=true', async () => {
+      const uploadRes = await request(app)
+        .post('/api/v1/documents/upload')
+        .set('Cookie', makeAuthCookie(user1Id))
+        .attach('files', validPdfBuffer, {
+          filename: 'report.pdf',
+          contentType: 'application/pdf',
+        });
+      const docId = uploadRes.body.data.documentId as string;
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(validPdfBuffer, { status: 200 })
+      );
+
+      const res = await request(app)
+        .get(`/api/v1/documents/${docId}/raw?download=true`)
+        .set('Cookie', makeAuthCookie(user1Id));
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-disposition']).toBe('attachment; filename="report.pdf"');
+    });
+
+    it('returns 404 when document is missing or owned by another user', async () => {
+      const uploadRes = await request(app)
+        .post('/api/v1/documents/upload')
+        .set('Cookie', makeAuthCookie(user1Id))
+        .attach('files', validPdfBuffer, {
+          filename: 'private.pdf',
+          contentType: 'application/pdf',
+        });
+      const docId = uploadRes.body.data.documentId as string;
+
+      const otherUserRes = await request(app)
+        .get(`/api/v1/documents/${docId}/raw`)
+        .set('Cookie', makeAuthCookie(user2Id));
+      expect(otherUserRes.status).toBe(404);
+
+      const missingRes = await request(app)
+        .get(`/api/v1/documents/${crypto.randomUUID()}/raw`)
+        .set('Cookie', makeAuthCookie(user1Id));
+      expect(missingRes.status).toBe(404);
+    });
+
+    it('returns 502 (STORAGE_FETCH_FAILED) when upstream Cloudinary fetch fails or returns non-OK', async () => {
+      const uploadRes = await request(app)
+        .post('/api/v1/documents/upload')
+        .set('Cookie', makeAuthCookie(user1Id))
+        .attach('files', validPdfBuffer, {
+          filename: 'report.pdf',
+          contentType: 'application/pdf',
+        });
+      const docId = uploadRes.body.data.documentId as string;
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response('Bad Gateway', { status: 500 })
+      );
+
+      const nonOkRes = await request(app)
+        .get(`/api/v1/documents/${docId}/raw`)
+        .set('Cookie', makeAuthCookie(user1Id));
+      expect(nonOkRes.status).toBe(502);
+      expect(nonOkRes.body.success).toBe(false);
+      expect(nonOkRes.body.error.code).toBe('STORAGE_FETCH_FAILED');
+
+      vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Network timeout'));
+
+      const networkErrRes = await request(app)
+        .get(`/api/v1/documents/${docId}/raw`)
+        .set('Cookie', makeAuthCookie(user1Id));
+      expect(networkErrRes.status).toBe(502);
+      expect(networkErrRes.body.success).toBe(false);
+      expect(networkErrRes.body.error.code).toBe('STORAGE_FETCH_FAILED');
     });
   });
 });

@@ -9,6 +9,7 @@ import { LibraryView } from '../src/features/documents/views/LibraryView';
 import { FormatBadge } from '../src/features/documents/components/FormatBadge';
 import { useAuthStore } from '../src/core/store/authStore';
 import { useDocumentUploadStore } from '../src/features/documents/stores/useDocumentUploadStore';
+import { useDocumentViewerStore } from '../src/features/documents/stores/useDocumentViewerStore';
 import { apiClient } from '../src/core/api/client';
 
 function renderLibrary() {
@@ -62,6 +63,7 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
       inspectedDocumentId: null,
       deleteTarget: null,
     });
+    useDocumentViewerStore.getState().closeViewer();
   });
 
   it('renders Empty Vault State with zero dummy data when repository is empty', async () => {
@@ -292,5 +294,95 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
     expect(mdBadge).toHaveClass('bg-md-bg', 'text-md-text', 'border-md-border');
     expect(txtBadge).toHaveClass('bg-txt-bg', 'text-txt-text', 'border-txt-border');
     expect(csvBadge).toHaveClass('bg-csv-bg', 'text-csv-text', 'border-csv-border');
+  });
+
+  it('opens DocumentViewerStore when clicking "View Document" on a completed row in DocumentTable', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          items: [SAMPLE_DOC],
+          pagination: { totalItems: 1, totalPages: 1, currentPage: 1, limit: 20 },
+        },
+        timestamp: '2026-11-25T00:00:00.000Z',
+      },
+    });
+
+    renderLibrary();
+
+    const viewBtn = await screen.findByRole('button', {
+      name: new RegExp(`View Document ${SAMPLE_DOC.originalFilename}`, 'i'),
+    });
+    await user.click(viewBtn);
+
+    const viewerState = useDocumentViewerStore.getState();
+    expect(viewerState.isOpen).toBe(true);
+    expect(viewerState.documentId).toBe(SAMPLE_DOC.id);
+    expect(viewerState.targetChunkId).toBeNull();
+    expect(viewerState.targetCoordinates).toBeNull();
+  });
+
+  it('opens DocumentViewerStore from ChunkInspectorDrawer header and per-chunk jump button', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/documents') {
+        return {
+          data: {
+            success: true,
+            data: {
+              items: [SAMPLE_DOC],
+              pagination: { totalItems: 1, totalPages: 1, currentPage: 1, limit: 20 },
+            },
+            timestamp: '2026-11-25T00:00:00.000Z',
+          },
+        };
+      }
+      return {
+        data: {
+          success: true,
+          data: {
+            document: SAMPLE_DOC,
+            chunks: [
+              {
+                id: 'chunk-1',
+                documentId: SAMPLE_DOC.id,
+                chunkIndex: 0,
+                content: 'Provider liability cap shall not exceed 2x fees.',
+                coordinates: { pageNumber: 14 },
+              },
+            ],
+          },
+          timestamp: '2026-11-25T00:00:00.000Z',
+        },
+      };
+    });
+
+    renderLibrary();
+
+    const inspectBtn = await screen.findByRole('button', { name: /inspect/i });
+    await user.click(inspectBtn);
+
+    expect(await screen.findByText('Page 14')).toBeInTheDocument();
+
+    const headerOpenBtn = screen.getByRole('button', { name: /Open in Viewer/i });
+    await user.click(headerOpenBtn);
+
+    let viewerState = useDocumentViewerStore.getState();
+    expect(viewerState.isOpen).toBe(true);
+    expect(viewerState.documentId).toBe(SAMPLE_DOC.id);
+    expect(viewerState.targetChunkId).toBeNull();
+    expect(viewerState.targetCoordinates).toBeNull();
+
+    useDocumentViewerStore.getState().closeViewer();
+
+    const jumpBtn = screen.getByRole('button', { name: /View section #1 in viewer/i });
+    await user.click(jumpBtn);
+
+    viewerState = useDocumentViewerStore.getState();
+    expect(viewerState.isOpen).toBe(true);
+    expect(viewerState.documentId).toBe(SAMPLE_DOC.id);
+    expect(viewerState.targetChunkId).toBe('chunk-1');
+    expect(viewerState.targetCoordinates).toEqual({ pageNumber: 14 });
   });
 });
