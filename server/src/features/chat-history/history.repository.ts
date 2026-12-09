@@ -1,7 +1,13 @@
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
-import type { ChatMessageDTO, ChatRole, ChatSessionDTO, CitationDTO } from '@documind/shared';
+import type {
+  ChatMessageDTO,
+  ChatRole,
+  ChatSessionDTO,
+  CitationDTO,
+  RagFeedbackValue,
+} from '@documind/shared';
 import { db } from '../../core/db/index.js';
-import { chatMessages, chatSessions, documents } from '../../core/db/schema.js';
+import { chatMessages, chatSessions, documents, ragQueryLogs } from '../../core/db/schema.js';
 import { NotFoundError } from '../../core/errors/AppError.js';
 
 export interface SessionPaginationInput {
@@ -65,6 +71,7 @@ interface MessageRow {
   role: ChatRole;
   content: string;
   citations: CitationDTO[];
+  feedback?: RagFeedbackValue;
   createdAt: Date;
 }
 
@@ -88,6 +95,7 @@ function mapMessageRow(row: MessageRow): ChatMessageDTO {
     role: row.role,
     content: row.content,
     citations: row.citations ?? [],
+    feedback: row.feedback ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -205,10 +213,15 @@ export class DrizzleChatHistoryRepository implements IChatHistoryRepository {
         role: chatMessages.role,
         content: chatMessages.content,
         citations: chatMessages.citations,
+        feedback: ragQueryLogs.feedback,
         createdAt: chatMessages.createdAt,
       })
       .from(chatMessages)
       .innerJoin(chatSessions, eq(chatMessages.sessionId, chatSessions.id))
+      .leftJoin(
+        ragQueryLogs,
+        and(eq(ragQueryLogs.messageId, chatMessages.id), eq(ragQueryLogs.userId, userId))
+      )
       .where(and(eq(chatMessages.sessionId, sessionId), eq(chatSessions.userId, userId)))
       .orderBy(asc(chatMessages.createdAt), asc(chatMessages.id));
 

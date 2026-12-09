@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { Info } from 'lucide-react';
-import type { CitationDTO } from '@documind/shared';
+import { Info, ThumbsDown, ThumbsUp } from 'lucide-react';
+import type { CitationDTO, RagFeedbackValue } from '@documind/shared';
 import {
   Citations,
   type CitationItem,
@@ -18,12 +18,15 @@ import { MarkdownWithCitations } from './MarkdownWithCitations';
 interface ChatTurnItemProps {
   userName: string;
   userPrompt: string;
+  assistantMessageId?: string | null;
   assistantContent: string | null;
   citations: CitationDTO[];
+  feedback?: RagFeedbackValue;
   timestampLabel?: string;
   isStreaming?: boolean;
   isFirst?: boolean;
   onSelectCitation: (citation: CitationDTO) => void;
+  onFeedback?: (messageId: string, nextFeedback: RagFeedbackValue) => void;
 }
 
 const REFUSAL_PREFIX = 'the provided documents do not contain information';
@@ -34,18 +37,57 @@ const REFUSAL_PREFIX = 'the provided documents do not contain information';
 export function ChatTurnItem({
   userName,
   userPrompt,
+  assistantMessageId = null,
   assistantContent,
   citations,
+  feedback = null,
   timestampLabel = 'Just now',
   isStreaming = false,
   isFirst = false,
   onSelectCitation,
+  onFeedback,
 }: ChatTurnItemProps) {
   const safeAssistantText = assistantContent ?? '';
   const isRefusal =
     !isStreaming &&
     safeAssistantText.trim().toLowerCase().startsWith(REFUSAL_PREFIX) &&
     citations.length === 0;
+  const canRate = !isStreaming && assistantContent !== null && Boolean(assistantMessageId) && Boolean(onFeedback);
+
+  const feedbackControls = canRate && assistantMessageId && onFeedback ? (
+    <div className="flex items-center gap-1.5 px-1 pt-0.5" role="group" aria-label="Response feedback">
+      <button
+        type="button"
+        aria-label="Helpful"
+        title="Helpful"
+        aria-pressed={feedback === 'up'}
+        onClick={() => onFeedback(assistantMessageId, feedback === 'up' ? null : 'up')}
+        className={cn(
+          'inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#222222]',
+          feedback === 'up'
+            ? 'bg-[#ECFDF5] text-[#047857] border-[#047857]/30'
+            : 'bg-white text-[#6A6A6A] border-[#DDDDDD] hover:text-[#222222] hover:border-[#222222]'
+        )}
+      >
+        <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        aria-label="Not helpful"
+        title="Not helpful"
+        aria-pressed={feedback === 'down'}
+        onClick={() => onFeedback(assistantMessageId, feedback === 'down' ? null : 'down')}
+        className={cn(
+          'inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#222222]',
+          feedback === 'down'
+            ? 'bg-[#FEF2F2] text-[#B91C1C] border-[#B91C1C]/30'
+            : 'bg-white text-[#6A6A6A] border-[#DDDDDD] hover:text-[#222222] hover:border-[#222222]'
+        )}
+      >
+        <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
+    </div>
+  ) : null;
 
   const citationItems = useMemo<CitationItem[]>(() => {
     return citations.map((citation) => ({
@@ -82,7 +124,7 @@ export function ChatTurnItem({
         </div>
 
         {isRefusal ? (
-          <div data-slot="message" data-from="assistant">
+          <div data-slot="message" data-from="assistant" className="flex flex-col items-start gap-1.5">
             <MessageBubble variant="outline" align="start">
               <MessageBubbleContent className="flex items-start gap-2.5 max-w-[90%]">
                 <Info
@@ -92,6 +134,7 @@ export function ChatTurnItem({
                 <p className="font-t04 text-t04 text-on-surface">{safeAssistantText}</p>
               </MessageBubbleContent>
             </MessageBubble>
+            {feedbackControls}
           </div>
         ) : assistantContent !== null || isStreaming ? (
           <div
@@ -118,6 +161,8 @@ export function ChatTurnItem({
                 <Citations citations={citationItems} />
               </div>
             ) : null}
+
+            {feedbackControls}
           </div>
         ) : null}
       </MessageBubbleGroup>

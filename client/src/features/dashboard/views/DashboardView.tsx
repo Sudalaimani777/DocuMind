@@ -36,6 +36,7 @@ import type {
 } from '@documind/shared';
 import { formatFileSize, formatShortDate } from '../../documents/utils/formatters';
 import { useDashboardActivity, useDashboardStats } from '../hooks/useDashboard';
+import { RagAnalyticsSection } from '../components/RagAnalyticsSection';
 
 const STORAGE_QUOTA_BYTES = 500 * 1024 * 1024; // 500 MB workspace limit
 
@@ -557,6 +558,9 @@ export default function DashboardView() {
           </div>
         </article>
       </section>
+
+      {/* RAG Quality & Usage Analytics */}
+      <RagAnalyticsSection animateCharts={animateCharts} />
 
       {/* Recent Activity Feeds */}
       <section

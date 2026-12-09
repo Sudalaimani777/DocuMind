@@ -1,4 +1,10 @@
-import type { DashboardActivityItemDTO, DashboardStatsDTO } from '@documind/shared';
+import type {
+  DashboardActivityItemDTO,
+  DashboardStatsDTO,
+  RagAnalyticsDTO,
+} from '@documind/shared';
+import { DrizzleRagAnalyticsRepository } from '../rag/ragAnalytics.repository.js';
+import { RagAnalyticsService } from '../rag/ragAnalytics.service.js';
 import {
   DrizzleDashboardRepository,
   type IDashboardRepository,
@@ -11,8 +17,16 @@ const DEFAULT_ACTIVITY_LIMIT = 12;
  */
 export class DashboardService {
   constructor(
-    private readonly repository: IDashboardRepository = new DrizzleDashboardRepository()
+    private readonly repository: IDashboardRepository = new DrizzleDashboardRepository(),
+    private readonly ragAnalyticsService: Pick<
+      RagAnalyticsService,
+      'getAnalyticsForUser'
+    > = new RagAnalyticsService(new DrizzleRagAnalyticsRepository())
   ) {}
+
+  async getRagAnalytics(userId: string): Promise<RagAnalyticsDTO> {
+    return this.ragAnalyticsService.getAnalyticsForUser(userId);
+  }
 
   async getStats(userId: string): Promise<DashboardStatsDTO> {
     const [docAgg, jobAgg] = await Promise.all([

@@ -33,4 +33,17 @@ export class DashboardController {
       timestamp: new Date().toISOString(),
     });
   }
+
+  async getRagAnalytics(req: Request, res: Response, _next: NextFunction): Promise<void> {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new UnauthorizedError('Authentication required.');
+    }
+    const analytics = await this.dashboardService.getRagAnalytics(userId);
+    res.json({
+      success: true,
+      data: analytics,
+      timestamp: new Date().toISOString(),
+    });
+  }
 }

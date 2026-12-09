@@ -11,6 +11,7 @@ import {
   chatSessionsQuerySchema,
   updateSettingsSchema,
   testConnectionSchema,
+  ragFeedbackRequestSchema,
 } from '../src/schemas.js';
 import type {
   UserDTO,
@@ -375,6 +376,18 @@ describe('Shared Zod Schemas', () => {
         provider: 'cloudinary',
       });
       expect(testConnectionSchema.safeParse({ provider: 'openai' }).success).toBe(false);
+    });
+  });
+
+  describe('ragFeedbackRequestSchema', () => {
+    it('accepts up, down, and null feedback values', () => {
+      expect(ragFeedbackRequestSchema.parse({ feedback: 'up' })).toEqual({ feedback: 'up' });
+      expect(ragFeedbackRequestSchema.parse({ feedback: 'down' })).toEqual({ feedback: 'down' });
+      expect(ragFeedbackRequestSchema.parse({ feedback: null })).toEqual({ feedback: null });
+    });
+
+    it('rejects invalid feedback values', () => {
+      expect(ragFeedbackRequestSchema.safeParse({ feedback: 'invalid' }).success).toBe(false);
     });
   });
 });

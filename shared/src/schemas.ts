@@ -135,6 +135,12 @@ export const testConnectionSchema = z.object({
   provider: diagnosticProviderSchema,
 });
 
+export const ragFeedbackValueSchema = z.enum(['up', 'down']).nullable();
+
+export const ragFeedbackRequestSchema = z.object({
+  feedback: ragFeedbackValueSchema,
+});
+
 export const updateProfileSchema = z.object({
   name: z
     .string()
@@ -164,4 +170,5 @@ export type RagChatRequestInput = z.infer<typeof ragChatRequestSchema>;
 export type ChatSessionsQueryInput = z.infer<typeof chatSessionsQuerySchema>;
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 export type TestConnectionInput = z.infer<typeof testConnectionSchema>;
+export type RagFeedbackRequestInput = z.infer<typeof ragFeedbackRequestSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
