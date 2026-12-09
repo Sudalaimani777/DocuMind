@@ -9,9 +9,11 @@ import { AppError, NotFoundError } from '../../core/errors/AppError.js';
 import { CitationTracker } from './citation.service.js';
 import { buildGroundedPrompt, type PromptHistoryMessage } from './prompt.builder.js';
 import type { RagSseDoneData, RagSseEmitFn } from './sse.emitter.js';
+import type { RagAnalyticsService, RecordRagQueryLogInput } from './ragAnalytics.service.js';
 
 const GROUNDED_FALLBACK_MESSAGE =
   'The provided documents do not contain information to answer this question.';
+const GROUNDED_FALLBACK_PREFIX = 'the provided documents do not contain';
 const RAG_RETRIEVAL_LIMIT = 6;
 const RAG_HISTORY_LIMIT = 6;
 
@@ -39,8 +41,20 @@ export class ContextOrchestrator {
       userId: string,
       providerOverride?: AIProviderType
     ) => LLMProvider | Promise<LLMProvider> = (_userId, providerOverride) =>
-      createLLMProvider(providerOverride)
+      createLLMProvider(providerOverride),
+    private readonly ragAnalyticsService?: Pick<RagAnalyticsService, 'recordQueryLog'>
   ) {}
+
+  private async recordTelemetrySafely(input: RecordRagQueryLogInput): Promise<void> {
+    if (!this.ragAnalyticsService) {
+      return;
+    }
+    try {
+      await this.ragAnalyticsService.recordQueryLog(input);
+    } catch {
+      // Telemetry failures must never break or delay the RAG SSE stream.
+    }
+  }
 
   async execute(params: RagExecutionParams): Promise<void> {
     const { userId, query, sessionId, documentId, provider, signal, onStreamStart, emit } =
@@ -91,6 +105,9 @@ export class ContextOrchestrator {
       return;
     }
 
+    const executionStart = performance.now();
+    const retrievalStart = executionStart;
+
     const ragMinSimilarity = lockedDocumentId ? 0.25 : 0.35;
     const searchResponse = await this.searchService.search(
       userId,
@@ -128,11 +145,14 @@ export class ContextOrchestrator {
       }
     }
 
+    const retrievalMs = Math.max(0, Math.round(performance.now() - retrievalStart));
+
     if (signal?.aborted) {
       return;
     }
 
     if (chunks.length === 0) {
+      const firstTokenMs = Math.max(0, Math.round(performance.now() - executionStart));
       emit('token', { text: GROUNDED_FALLBACK_MESSAGE });
       const exchange = await this.historyService.appendExchange(userId, resolvedSessionId, {
         userMessage: query,
@@ -145,6 +165,22 @@ export class ContextOrchestrator {
         messageId: exchange.assistantMessage.id,
       };
       emit('done', donePayload);
+      const totalMs = Math.max(0, Math.round(performance.now() - executionStart));
+      const fallbackProvider: AIProviderType =
+        provider ?? unifiedConfig.ai.defaultProvider;
+      await this.recordTelemetrySafely({
+        userId,
+        sessionId: resolvedSessionId,
+        messageId: exchange.assistantMessage.id,
+        provider: fallbackProvider,
+        retrievalMs,
+        firstTokenMs,
+        totalMs,
+        retrievedChunks: 0,
+        citedChunks: 0,
+        avgSimilarity: 0,
+        isRefusal: true,
+      });
       return;
     }
 
@@ -157,12 +193,16 @@ export class ContextOrchestrator {
 
     const tracker = new CitationTracker(chunks);
     const llmProvider = await this.llmProviderFactory(userId, provider);
+    let firstTokenMs: number | null = null;
 
     const assistantAnswer = await llmProvider.streamCompletion(
       prompt,
       (delta) => {
         if (signal?.aborted) {
           return;
+        }
+        if (firstTokenMs === null) {
+          firstTokenMs = Math.max(0, Math.round(performance.now() - executionStart));
         }
         emit('token', { text: delta });
         const newCitations = tracker.processDelta(delta);
@@ -177,10 +217,11 @@ export class ContextOrchestrator {
       return;
     }
 
+    const emittedCitations = tracker.getEmittedCitations();
     const exchange = await this.historyService.appendExchange(userId, resolvedSessionId, {
       userMessage: query,
       assistantMessage: assistantAnswer,
-      citations: tracker.getEmittedCitations(),
+      citations: emittedCitations,
     });
 
     const donePayload: RagSseDoneData = {
@@ -189,5 +230,26 @@ export class ContextOrchestrator {
       messageId: exchange.assistantMessage.id,
     };
     emit('done', donePayload);
+
+    const totalMs = Math.max(0, Math.round(performance.now() - executionStart));
+    const avgSimilarity =
+      chunks.reduce((sum, chunk) => sum + chunk.score, 0) / chunks.length;
+    const isRefusal =
+      emittedCitations.length === 0 &&
+      assistantAnswer.trim().toLowerCase().startsWith(GROUNDED_FALLBACK_PREFIX);
+
+    await this.recordTelemetrySafely({
+      userId,
+      sessionId: resolvedSessionId,
+      messageId: exchange.assistantMessage.id,
+      provider: llmProvider.providerName,
+      retrievalMs,
+      firstTokenMs: firstTokenMs ?? totalMs,
+      totalMs,
+      retrievedChunks: chunks.length,
+      citedChunks: emittedCitations.length,
+      avgSimilarity,
+      isRefusal,
+    });
   }
 }

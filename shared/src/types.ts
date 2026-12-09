@@ -147,12 +147,15 @@ export interface ChatSessionDTO {
   updatedAt: string;
 }
 
+export type RagFeedbackValue = 'up' | 'down' | null;
+
 export interface ChatMessageDTO {
   id: string;
   sessionId: string;
   role: ChatRole;
   content: string;
   citations: CitationDTO[];
+  feedback?: RagFeedbackValue;
   createdAt: string;
 }
 
@@ -230,4 +233,30 @@ export interface DashboardActivityItemDTO {
   status: string;
   subtitle: string;
   timestamp: string;
+}
+
+export interface RagAnalyticsDailyPointDTO {
+  date: string;
+  queries: number;
+  grounded: number;
+  refusals: number;
+}
+
+export interface RagAnalyticsDTO {
+  totalQueries: number;
+  groundedRatePercent: number;
+  refusalRatePercent: number;
+  avgSimilarityPercent: number;
+  avgFirstTokenMs: number;
+  avgTotalMs: number;
+  feedback: {
+    up: number;
+    down: number;
+    satisfactionPercent: number | null;
+  };
+  providerBreakdown: {
+    ollama: number;
+    gemini: number;
+  };
+  dailyTrend: RagAnalyticsDailyPointDTO[];
 }

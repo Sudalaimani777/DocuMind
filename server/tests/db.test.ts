@@ -9,6 +9,7 @@ import {
   processingJobs,
   chatSessions,
   chatMessages,
+  ragQueryLogs,
 } from '../src/core/db/schema.js';
 import { db, pool } from '../src/core/db/index.js';
 
@@ -256,6 +257,44 @@ describe('Milestone 1.2: Unified Config & Database Layer', () => {
 
       const indexNames = cfg.indexes.map((i) => i.config.name);
       expect(indexNames).toContain('idx_chat_messages_session_id');
+    });
+
+    it('defines rag_query_logs table with user_id cascade, session_id set null, unique message_id cascade, and user_created index', () => {
+      const cfg = getTableConfig(ragQueryLogs);
+      expect(cfg.name).toBe('rag_query_logs');
+
+      const colNames = cfg.columns.map((c) => c.name);
+      expect(colNames).toEqual(
+        expect.arrayContaining([
+          'id',
+          'user_id',
+          'session_id',
+          'message_id',
+          'provider',
+          'retrieval_ms',
+          'first_token_ms',
+          'total_ms',
+          'retrieved_chunks',
+          'cited_chunks',
+          'avg_similarity',
+          'is_refusal',
+          'feedback',
+          'created_at',
+        ])
+      );
+
+      const messageIdCol = cfg.columns.find((c) => c.name === 'message_id');
+      expect(messageIdCol?.isUnique).toBe(true);
+      expect(ragQueryLogs.sessionId.notNull).toBe(false);
+      expect(ragQueryLogs.feedback.notNull).toBe(false);
+
+      expect(cfg.foreignKeys).toHaveLength(3);
+      const fkActions = cfg.foreignKeys.map((fk) => fk.onDelete);
+      expect(fkActions.filter((a) => a === 'cascade')).toHaveLength(2);
+      expect(fkActions.filter((a) => a === 'set null')).toHaveLength(1);
+
+      const indexNames = cfg.indexes.map((i) => i.config.name);
+      expect(indexNames).toContain('idx_rag_logs_user_created');
     });
   });
 

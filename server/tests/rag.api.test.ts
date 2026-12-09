@@ -9,6 +9,7 @@ import type { ChatHistoryService } from '../src/features/chat-history/history.se
 import type { IDocumentRepository } from '../src/features/documents/document.repository.js';
 import { ContextOrchestrator } from '../src/features/rag/context.orchestrator.js';
 import { RagController } from '../src/features/rag/rag.controller.js';
+import type { RagAnalyticsService } from '../src/features/rag/ragAnalytics.service.js';
 import type { SearchService } from '../src/features/search/search.service.js';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -430,5 +431,139 @@ describe('RAG API (POST /api/v1/chat/rag)', () => {
     );
     expect(llmProvider.streamCompletion).toHaveBeenCalledTimes(1);
     expect(emitted.some((e) => e.event === 'token')).toBe(true);
+  });
+
+  it('records rag_query_logs telemetry on grounded turns', async () => {
+    const searchService = {
+      search: vi.fn().mockResolvedValue(createSampleSearchResponse(true)),
+    } as unknown as SearchService;
+    const historyService = createMockHistoryService();
+    const documentRepo = { findByIdForUser: vi.fn() } as unknown as IDocumentRepository;
+    const llmProvider: LLMProvider = {
+      providerName: 'ollama',
+      streamCompletion: vi.fn(async (_prompt, onChunk) => {
+        await onChunk('Revenue grew 24% [1].');
+        return 'Revenue grew 24% [1].';
+      }),
+    };
+    const recordQueryLog = vi.fn().mockResolvedValue(undefined);
+    const ragAnalyticsService = { recordQueryLog } as unknown as RagAnalyticsService;
+
+    const orchestrator = new ContextOrchestrator(
+      searchService,
+      historyService,
+      documentRepo,
+      () => llmProvider,
+      ragAnalyticsService
+    );
+    const app = createApp({ ragController: new RagController(orchestrator) });
+
+    const res = await request(app)
+      .post('/api/v1/chat/rag')
+      .set('Cookie', authCookieFor())
+      .send({ query: 'What was Q3 revenue?' });
+
+    expect(res.status).toBe(200);
+    expect(recordQueryLog).toHaveBeenCalledTimes(1);
+    expect(recordQueryLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: USER_ID,
+        sessionId: SESSION_ID,
+        messageId: ASSISTANT_MSG_ID,
+        provider: 'ollama',
+        retrievedChunks: 1,
+        citedChunks: 1,
+        avgSimilarity: 0.92,
+        isRefusal: false,
+      })
+    );
+    const logged = recordQueryLog.mock.calls[0][0];
+    expect(logged.retrievalMs).toBeGreaterThanOrEqual(0);
+    expect(logged.firstTokenMs).toBeGreaterThanOrEqual(0);
+    expect(logged.totalMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('records rag_query_logs telemetry on refusal turns (0 chunks)', async () => {
+    const searchService = {
+      search: vi.fn().mockResolvedValue(createSampleSearchResponse(false)),
+    } as unknown as SearchService;
+    const historyService = createMockHistoryService();
+    const documentRepo = { findByIdForUser: vi.fn() } as unknown as IDocumentRepository;
+    const llmProvider: LLMProvider = {
+      providerName: 'ollama',
+      streamCompletion: vi.fn(),
+    };
+    const recordQueryLog = vi.fn().mockResolvedValue(undefined);
+    const ragAnalyticsService = { recordQueryLog } as unknown as RagAnalyticsService;
+
+    const orchestrator = new ContextOrchestrator(
+      searchService,
+      historyService,
+      documentRepo,
+      () => llmProvider,
+      ragAnalyticsService
+    );
+    const app = createApp({ ragController: new RagController(orchestrator) });
+
+    const res = await request(app)
+      .post('/api/v1/chat/rag')
+      .set('Cookie', authCookieFor())
+      .send({ query: 'What is the CEO favorite color?' });
+
+    expect(res.status).toBe(200);
+    expect(recordQueryLog).toHaveBeenCalledTimes(1);
+    expect(recordQueryLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: USER_ID,
+        sessionId: SESSION_ID,
+        messageId: ASSISTANT_MSG_ID,
+        retrievedChunks: 0,
+        citedChunks: 0,
+        avgSimilarity: 0,
+        isRefusal: true,
+      })
+    );
+  });
+
+  it('completes SSE stream normally even if recordQueryLog rejects', async () => {
+    const searchService = {
+      search: vi.fn().mockResolvedValue(createSampleSearchResponse(true)),
+    } as unknown as SearchService;
+    const historyService = createMockHistoryService();
+    const documentRepo = { findByIdForUser: vi.fn() } as unknown as IDocumentRepository;
+    const llmProvider: LLMProvider = {
+      providerName: 'gemini',
+      streamCompletion: vi.fn(async (_prompt, onChunk) => {
+        await onChunk('Revenue grew 24% [1].');
+        return 'Revenue grew 24% [1].';
+      }),
+    };
+    const recordQueryLog = vi.fn().mockRejectedValue(new Error('DB write failed'));
+    const ragAnalyticsService = { recordQueryLog } as unknown as RagAnalyticsService;
+
+    const orchestrator = new ContextOrchestrator(
+      searchService,
+      historyService,
+      documentRepo,
+      () => llmProvider,
+      ragAnalyticsService
+    );
+    const app = createApp({ ragController: new RagController(orchestrator) });
+
+    const res = await request(app)
+      .post('/api/v1/chat/rag')
+      .set('Cookie', authCookieFor())
+      .send({ query: 'What was Q3 revenue?' });
+
+    expect(res.status).toBe(200);
+    const events = parseSseEvents(res.text);
+    const doneEvents = events.filter((e) => e.event === 'done');
+    expect(doneEvents).toHaveLength(1);
+    expect(doneEvents[0].data).toEqual({
+      complete: true,
+      sessionId: SESSION_ID,
+      messageId: ASSISTANT_MSG_ID,
+    });
+    expect(recordQueryLog).toHaveBeenCalledTimes(1);
   });
 });

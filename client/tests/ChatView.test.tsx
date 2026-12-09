@@ -10,6 +10,7 @@ import { useDocumentViewerStore } from '../src/features/documents/stores/useDocu
 import * as chatApi from '../src/features/chat/api/chat.api';
 import * as documentsApi from '../src/features/documents/api/documents.api';
 import * as settingsApi from '../src/features/settings/api/settings.api';
+import { toast } from '../src/components/ui/toast';
 
 const SAMPLE_DOCUMENTS: DocumentDTO[] = [
   {
@@ -422,5 +423,108 @@ describe('ChatView (Stitch Editorial RAG Assistant & Source Verification)', () =
     expect(viewerState.documentId).toBe(SAMPLE_CITATION.documentId);
     expect(viewerState.targetChunkId).toBe(SAMPLE_CITATION.chunkId);
     expect(viewerState.targetCoordinates).toEqual(SAMPLE_CITATION.coordinates);
+  });
+
+  it('renders Thumbs Up / Thumbs Down on completed assistant messages, toggles aria-pressed, and sends { feedback: null } when clicked again', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(chatApi, 'fetchChatMessages').mockResolvedValue([
+      {
+        id: 'm-user-1',
+        sessionId: 'sess-fb-1',
+        role: 'user',
+        content: 'What is the SLA?',
+        citations: [],
+        createdAt: '2026-12-09T10:00:00.000Z',
+      },
+      {
+        id: 'm-asst-1',
+        sessionId: 'sess-fb-1',
+        role: 'assistant',
+        content: 'The SLA uptime is 99.9% [1].',
+        citations: [SAMPLE_CITATION],
+        feedback: null,
+        createdAt: '2026-12-09T10:00:05.000Z',
+      },
+    ]);
+
+    const feedbackSpy = vi
+      .spyOn(chatApi, 'submitMessageFeedback')
+      .mockResolvedValue({ messageId: 'm-asst-1', feedback: 'up' });
+
+    renderChatView('/chat?sessionId=sess-fb-1');
+
+    const upButton = await screen.findByRole('button', { name: /^Helpful$/i });
+    const downButton = screen.getByRole('button', { name: /^Not helpful$/i });
+
+    expect(upButton).toHaveAttribute('aria-pressed', 'false');
+    expect(downButton).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(upButton);
+
+    expect(upButton).toHaveAttribute('aria-pressed', 'true');
+    expect(downButton).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => {
+      expect(feedbackSpy).toHaveBeenNthCalledWith(1, 'm-asst-1', 'up');
+    });
+
+    feedbackSpy.mockResolvedValueOnce({ messageId: 'm-asst-1', feedback: 'down' });
+    await user.click(downButton);
+
+    expect(upButton).toHaveAttribute('aria-pressed', 'false');
+    expect(downButton).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => {
+      expect(feedbackSpy).toHaveBeenNthCalledWith(2, 'm-asst-1', 'down');
+    });
+
+    feedbackSpy.mockResolvedValueOnce({ messageId: 'm-asst-1', feedback: null });
+    await user.click(downButton);
+
+    expect(upButton).toHaveAttribute('aria-pressed', 'false');
+    expect(downButton).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => {
+      expect(feedbackSpy).toHaveBeenNthCalledWith(3, 'm-asst-1', null);
+    });
+  });
+
+  it('reverts optimistic feedback and shows an error toast when submitMessageFeedback fails', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(chatApi, 'fetchChatMessages').mockResolvedValue([
+      {
+        id: 'm-user-2',
+        sessionId: 'sess-fb-2',
+        role: 'user',
+        content: 'What is the SLA?',
+        citations: [],
+        createdAt: '2026-12-09T10:00:00.000Z',
+      },
+      {
+        id: 'm-asst-2',
+        sessionId: 'sess-fb-2',
+        role: 'assistant',
+        content: 'The SLA uptime is 99.9%.',
+        citations: [],
+        feedback: 'up',
+        createdAt: '2026-12-09T10:00:05.000Z',
+      },
+    ]);
+
+    vi.spyOn(chatApi, 'submitMessageFeedback').mockRejectedValueOnce(
+      new Error('Network error')
+    );
+    const toastErrorSpy = vi.spyOn(toast, 'error').mockReturnValue('toast-err-1');
+
+    renderChatView('/chat?sessionId=sess-fb-2');
+
+    const upButton = await screen.findByRole('button', { name: /^Helpful$/i });
+    const downButton = screen.getByRole('button', { name: /^Not helpful$/i });
+    expect(upButton).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(downButton);
+
+    await waitFor(() => {
+      expect(upButton).toHaveAttribute('aria-pressed', 'true');
+      expect(downButton).toHaveAttribute('aria-pressed', 'false');
+      expect(toastErrorSpy).toHaveBeenCalledTimes(1);
+    });
   });
 });

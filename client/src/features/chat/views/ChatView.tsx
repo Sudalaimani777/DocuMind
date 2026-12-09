@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Loader2 } from 'lucide-react';
-import type { AIProviderType, CitationDTO } from '@documind/shared';
+import type { AIProviderType, CitationDTO, RagFeedbackValue } from '@documind/shared';
 import { PageMessageRail } from '../../../components/ui/message-scroller';
+import { toast } from '../../../components/ui/toast';
 import { useAuthStore } from '../../../core/store/authStore';
 import { useDocumentsQuery } from '../../documents/hooks/useDocuments';
-import { streamRagChat } from '../api/chat.api';
+import { streamRagChat, submitMessageFeedback } from '../api/chat.api';
 import { chatQueryKeys, useChatMessages } from '../hooks/useChatHistory';
 import { useChatStore } from '../store/chatStore';
 import { ChatHeader } from '../components/ChatHeader';
@@ -17,8 +18,10 @@ import { CitationDrawer } from '../components/CitationDrawer';
 interface ConversationTurn {
   id: string;
   userPrompt: string;
+  assistantMessageId: string | null;
   assistantContent: string | null;
   citations: CitationDTO[];
+  feedback: RagFeedbackValue;
   isStreaming: boolean;
   timestampLabel: string;
 }
@@ -70,6 +73,7 @@ export function ChatView() {
   const finishStream = useChatStore((s) => s.finishStream);
   const failStream = useChatStore((s) => s.failStream);
   const setActiveCitation = useChatStore((s) => s.setActiveCitation);
+  const setMessageFeedback = useChatStore((s) => s.setMessageFeedback);
   const resetForScope = useChatStore((s) => s.resetForScope);
 
   const documentsQuery = useDocumentsQuery({ page: 1, limit: 100 });
@@ -131,8 +135,10 @@ export function ChatView() {
           result.push({
             id: current.id,
             userPrompt: current.content,
+            assistantMessageId: next.id,
             assistantContent: next.content,
             citations: next.citations,
+            feedback: next.feedback ?? null,
             isStreaming: false,
             timestampLabel: formatTurnTime(current.createdAt),
           });
@@ -142,8 +148,10 @@ export function ChatView() {
           result.push({
             id: current.id,
             userPrompt: current.content,
+            assistantMessageId: null,
             assistantContent: isLastUser && isStreaming ? streamingContent : null,
             citations: isLastUser && isStreaming ? streamingCitations : [],
+            feedback: null,
             isStreaming: isLastUser && isStreaming,
             timestampLabel: formatTurnTime(current.createdAt),
           });
@@ -266,7 +274,7 @@ export function ChatView() {
           },
           onDone: (payload) => {
             if (!controller.signal.aborted) {
-              finishStream(payload.sessionId);
+              finishStream(payload.sessionId, payload.messageId);
               void queryClient.invalidateQueries({ queryKey: chatQueryKeys.sessions() });
             }
           },
@@ -284,6 +292,21 @@ export function ChatView() {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
       }
+    }
+  };
+
+  const handleFeedback = async (messageId: string, nextFeedback: RagFeedbackValue) => {
+    const targetMessage = useChatStore
+      .getState()
+      .messages.find((message) => message.id === messageId);
+    const previousFeedback: RagFeedbackValue = targetMessage?.feedback ?? null;
+
+    setMessageFeedback(messageId, nextFeedback);
+    try {
+      await submitMessageFeedback(messageId, nextFeedback);
+    } catch {
+      setMessageFeedback(messageId, previousFeedback);
+      toast.error('Failed to save feedback. Please try again.');
     }
   };
 
@@ -329,12 +352,15 @@ export function ChatView() {
                 key={turn.id}
                 userName={userName}
                 userPrompt={turn.userPrompt}
+                assistantMessageId={turn.assistantMessageId}
                 assistantContent={turn.assistantContent}
                 citations={turn.citations}
+                feedback={turn.feedback}
                 timestampLabel={turn.timestampLabel}
                 isStreaming={turn.isStreaming}
                 isFirst={idx === 0}
                 onSelectCitation={setActiveCitation}
+                onFeedback={(messageId, nextFeedback) => void handleFeedback(messageId, nextFeedback)}
               />
             ))
           )}

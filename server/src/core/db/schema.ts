@@ -4,6 +4,8 @@ import {
   varchar,
   text,
   integer,
+  real,
+  boolean,
   jsonb,
   timestamp,
   char,
@@ -11,7 +13,13 @@ import {
   unique,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
-import type { CoordinatesDTO, CitationDTO, ChatRole } from '@documind/shared';
+import type {
+  CoordinatesDTO,
+  CitationDTO,
+  ChatRole,
+  AIProviderType,
+  RagFeedbackValue,
+} from '@documind/shared';
 import { vector768 } from './types.js';
 
 export const users = pgTable('users', {
@@ -140,6 +148,7 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   documents: many(documents),
   processingJobs: many(processingJobs),
   chatSessions: many(chatSessions),
+  ragQueryLogs: many(ragQueryLogs),
   settings: one(workspaceSettings),
 }));
 
@@ -181,12 +190,55 @@ export const chatSessionsRelations = relations(chatSessions, ({ one, many }) => 
     references: [documents.id],
   }),
   messages: many(chatMessages),
+  ragQueryLogs: many(ragQueryLogs),
 }));
 
 export const chatMessagesRelations = relations(chatMessages, ({ one }) => ({
   session: one(chatSessions, {
     fields: [chatMessages.sessionId],
     references: [chatSessions.id],
+  }),
+  ragQueryLog: one(ragQueryLogs),
+}));
+
+export const ragQueryLogs = pgTable(
+  'rag_query_logs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sessionId: uuid('session_id').references(() => chatSessions.id, { onDelete: 'set null' }),
+    messageId: uuid('message_id')
+      .notNull()
+      .unique()
+      .references(() => chatMessages.id, { onDelete: 'cascade' }),
+    provider: varchar('provider', { length: 20 }).$type<AIProviderType>().notNull(),
+    retrievalMs: integer('retrieval_ms').notNull(),
+    firstTokenMs: integer('first_token_ms').notNull(),
+    totalMs: integer('total_ms').notNull(),
+    retrievedChunks: integer('retrieved_chunks').notNull(),
+    citedChunks: integer('cited_chunks').notNull(),
+    avgSimilarity: real('avg_similarity').notNull(),
+    isRefusal: boolean('is_refusal').notNull(),
+    feedback: varchar('feedback', { length: 10 }).$type<RagFeedbackValue>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('idx_rag_logs_user_created').on(table.userId, table.createdAt)]
+);
+
+export const ragQueryLogsRelations = relations(ragQueryLogs, ({ one }) => ({
+  user: one(users, {
+    fields: [ragQueryLogs.userId],
+    references: [users.id],
+  }),
+  session: one(chatSessions, {
+    fields: [ragQueryLogs.sessionId],
+    references: [chatSessions.id],
+  }),
+  message: one(chatMessages, {
+    fields: [ragQueryLogs.messageId],
+    references: [chatMessages.id],
   }),
 }));
 

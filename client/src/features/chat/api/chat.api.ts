@@ -5,6 +5,7 @@ import type {
   ChatSessionDTO,
   CitationDTO,
   RagChatRequestInput,
+  RagFeedbackValue,
 } from '@documind/shared';
 import { apiClient } from '../../../core/api/client';
 
@@ -202,4 +203,17 @@ export async function fetchChatMessages(sessionId: string): Promise<ChatMessageD
  */
 export async function deleteChatSession(sessionId: string): Promise<void> {
   await apiClient.delete(`/chat/sessions/${sessionId}`);
+}
+
+/**
+ * Submits or clears user feedback ('up' | 'down' | null) for an assistant message.
+ */
+export async function submitMessageFeedback(
+  messageId: string,
+  feedback: RagFeedbackValue
+): Promise<{ messageId: string; feedback: RagFeedbackValue }> {
+  const response = await apiClient.patch<
+    ApiResponse<{ messageId: string; feedback: RagFeedbackValue }>
+  >(`/chat/messages/${messageId}/feedback`, { feedback });
+  return response.data.data;
 }

@@ -42,6 +42,8 @@ import { createHistoryRouter } from './features/chat-history/history.routes.js';
 import { ContextOrchestrator } from './features/rag/context.orchestrator.js';
 import { RagController } from './features/rag/rag.controller.js';
 import { createRagRouter } from './features/rag/rag.routes.js';
+import { DrizzleRagAnalyticsRepository } from './features/rag/ragAnalytics.repository.js';
+import { RagAnalyticsService } from './features/rag/ragAnalytics.service.js';
 import { createLLMProvider } from './features/ai/provider.factory.js';
 import { createHealthHandler, type HealthDependencies } from './core/health/health.controller.js';
 import { SettingsService } from './features/settings/settings.service.js';
@@ -61,6 +63,7 @@ export interface AppDependencies {
   historyService?: ChatHistoryService;
   settingsService?: SettingsService;
   dashboardService?: DashboardService;
+  ragAnalyticsService?: RagAnalyticsService;
   healthDeps?: HealthDependencies;
 }
 
@@ -152,7 +155,11 @@ export function createApp(deps: AppDependencies = {}): Express {
   const settingsController = new SettingsController(settingsService);
   app.use('/api/v1/settings', createSettingsRouter(settingsController));
 
-  const dashboardService = deps.dashboardService ?? new DashboardService();
+  const ragAnalyticsService =
+    deps.ragAnalyticsService ?? new RagAnalyticsService(new DrizzleRagAnalyticsRepository());
+
+  const dashboardService =
+    deps.dashboardService ?? new DashboardService(undefined, ragAnalyticsService);
   const dashboardController = new DashboardController(dashboardService);
   app.use('/api/v1/dashboard', createDashboardRouter(dashboardController));
 
@@ -175,10 +182,11 @@ export function createApp(deps: AppDependencies = {}): Express {
           }
           const settings = await settingsService.getForUser(userId);
           return createLLMProvider(settings.activeAiProvider);
-        }
+        },
+        ragAnalyticsService
       )
     );
-  const historyController = new HistoryController(historyService);
+  const historyController = new HistoryController(historyService, ragAnalyticsService);
 
   app.use('/api/v1/chat', createRagRouter(ragController));
   app.use('/api/v1/chat', createHistoryRouter(historyController));

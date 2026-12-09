@@ -21,5 +21,11 @@ export function createDashboardRouter(controller: DashboardController): Router {
     asyncErrorWrapper((req, res, next) => controller.getActivity(req, res, next))
   );
 
+  router.get(
+    '/rag-analytics',
+    requireAuth,
+    asyncErrorWrapper((req, res, next) => controller.getRagAnalytics(req, res, next))
+  );
+
   return router;
 }

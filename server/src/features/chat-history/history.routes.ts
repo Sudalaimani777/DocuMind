@@ -1,5 +1,9 @@
 import { Router } from 'express';
-import { chatSessionsQuerySchema, uuidParamSchema } from '@documind/shared';
+import {
+  chatSessionsQuerySchema,
+  ragFeedbackRequestSchema,
+  uuidParamSchema,
+} from '@documind/shared';
 import { asyncErrorWrapper } from '../../core/middleware/asyncErrorWrapper.js';
 import { generalLimiter } from '../../core/middleware/rateLimiter.js';
 import { requireAuth } from '../../core/middleware/requireAuth.js';
@@ -34,6 +38,14 @@ export function createHistoryRouter(historyController: HistoryController): Route
     generalLimiter,
     validate({ params: uuidParamSchema }),
     asyncErrorWrapper((req, res, next) => historyController.deleteSession(req, res, next))
+  );
+
+  router.patch(
+    '/messages/:id/feedback',
+    requireAuth,
+    generalLimiter,
+    validate({ params: uuidParamSchema, body: ragFeedbackRequestSchema }),
+    asyncErrorWrapper((req, res, next) => historyController.setMessageFeedback(req, res, next))
   );
 
   return router;

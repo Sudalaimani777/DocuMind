@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ChatMessageDTO, CitationDTO } from '@documind/shared';
+import type { ChatMessageDTO, CitationDTO, RagFeedbackValue } from '@documind/shared';
 
 interface ChatState {
   activeSessionId: string | null;
@@ -15,9 +15,10 @@ interface ChatState {
   startStream: (userQuery: string) => void;
   appendToken: (token: string) => void;
   addCitation: (citation: CitationDTO) => void;
-  finishStream: (sessionId: string) => void;
+  finishStream: (sessionId: string, messageId?: string) => void;
   failStream: (errorMessage: string) => void;
   setActiveCitation: (citation: CitationDTO | null) => void;
+  setMessageFeedback: (messageId: string, feedback: RagFeedbackValue) => void;
   resetForScope: (documentId: string | null) => void;
 }
 
@@ -77,14 +78,15 @@ export const useChatStore = create<ChatState>((set) => ({
       };
     }),
 
-  finishStream: (sessionId) =>
+  finishStream: (sessionId, messageId) =>
     set((state) => {
       const assistantMessage: ChatMessageDTO = {
-        id: crypto.randomUUID(),
+        id: messageId ?? crypto.randomUUID(),
         sessionId,
         role: 'assistant',
         content: state.streamingContent,
         citations: state.streamingCitations,
+        feedback: null,
         createdAt: new Date().toISOString(),
       };
 
@@ -106,6 +108,13 @@ export const useChatStore = create<ChatState>((set) => ({
     }),
 
   setActiveCitation: (activeCitation) => set({ activeCitation }),
+
+  setMessageFeedback: (messageId, feedback) =>
+    set((state) => ({
+      messages: state.messages.map((message) =>
+        message.id === messageId ? { ...message, feedback } : message
+      ),
+    })),
 
   resetForScope: (scopedDocumentId) =>
     set({

@@ -61,6 +61,17 @@ describe('DashboardView', () => {
         timestamp: '2026-11-27T11:00:00.000Z',
       },
     ]);
+    vi.spyOn(dashboardApi, 'fetchRagAnalytics').mockResolvedValue({
+      totalQueries: 0,
+      groundedRatePercent: 0,
+      refusalRatePercent: 0,
+      avgSimilarityPercent: 0,
+      avgFirstTokenMs: 0,
+      avgTotalMs: 0,
+      feedback: { up: 0, down: 0, satisfactionPercent: null },
+      providerBreakdown: { ollama: 0, gemini: 0 },
+      dailyTrend: [],
+    });
 
     useDocumentUploadStore.setState({
       queue: [
@@ -99,5 +110,113 @@ describe('DashboardView', () => {
 
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('renders RagAnalyticsSection with KPIs and Ollama/Gemini provider split when queries exist', async () => {
+    vi.spyOn(dashboardApi, 'fetchDashboardStats').mockResolvedValue({
+      totalDocuments: 2,
+      totalChunks: 40,
+      totalStorageBytes: 1024,
+      formatDistribution: { pdf: 2, docx: 0, xlsx: 0, pptx: 0, md: 0, txt: 0, csv: 0 },
+      genreDistribution: {
+        Technology: 2,
+        Science: 0,
+        Finance: 0,
+        Legal: 0,
+        Operations: 0,
+        General: 0,
+      },
+      queueMetrics: { queued: 0, active: 0, failed: 0, activeJobs: [] },
+    });
+    vi.spyOn(dashboardApi, 'fetchDashboardActivity').mockResolvedValue([]);
+    vi.spyOn(dashboardApi, 'fetchRagAnalytics').mockResolvedValue({
+      totalQueries: 20,
+      groundedRatePercent: 85,
+      refusalRatePercent: 15,
+      avgSimilarityPercent: 78,
+      avgFirstTokenMs: 320,
+      avgTotalMs: 1450,
+      feedback: { up: 9, down: 1, satisfactionPercent: 90 },
+      providerBreakdown: { ollama: 12, gemini: 8 },
+      dailyTrend: [
+        { date: '2026-12-03', queries: 2, grounded: 2, refusals: 0 },
+        { date: '2026-12-04', queries: 3, grounded: 2, refusals: 1 },
+        { date: '2026-12-05', queries: 4, grounded: 4, refusals: 0 },
+        { date: '2026-12-06', queries: 2, grounded: 1, refusals: 1 },
+        { date: '2026-12-07', queries: 3, grounded: 3, refusals: 0 },
+        { date: '2026-12-08', queries: 4, grounded: 3, refusals: 1 },
+        { date: '2026-12-09', queries: 2, grounded: 2, refusals: 0 },
+      ],
+    });
+
+    renderDashboard();
+
+    await waitFor(() => {
+      expect(screen.getByText('Grounded Rate')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('RAG Quality & Usage')).toBeInTheDocument();
+    expect(screen.getByText('85%')).toBeInTheDocument();
+
+    expect(screen.getByText('Avg Similarity')).toBeInTheDocument();
+    expect(screen.getByText('78%')).toBeInTheDocument();
+
+    expect(screen.getByText('Avg Latency')).toBeInTheDocument();
+    expect(screen.getByText('1450 ms')).toBeInTheDocument();
+
+    expect(screen.getByText('Satisfaction Rate')).toBeInTheDocument();
+    expect(screen.getByText('90%')).toBeInTheDocument();
+
+    expect(screen.getByText('Ollama')).toBeInTheDocument();
+    expect(screen.getByText('Gemini')).toBeInTheDocument();
+    expect(screen.getByText('12 · 60%')).toBeInTheDocument();
+    expect(screen.getByText('8 · 40%')).toBeInTheDocument();
+  });
+
+  it('renders a clean empty state in RagAnalyticsSection when totalQueries is 0', async () => {
+    vi.spyOn(dashboardApi, 'fetchDashboardStats').mockResolvedValue({
+      totalDocuments: 0,
+      totalChunks: 0,
+      totalStorageBytes: 0,
+      formatDistribution: { pdf: 0, docx: 0, xlsx: 0, pptx: 0, md: 0, txt: 0, csv: 0 },
+      genreDistribution: {
+        Technology: 0,
+        Science: 0,
+        Finance: 0,
+        Legal: 0,
+        Operations: 0,
+        General: 0,
+      },
+      queueMetrics: { queued: 0, active: 0, failed: 0, activeJobs: [] },
+    });
+    vi.spyOn(dashboardApi, 'fetchDashboardActivity').mockResolvedValue([]);
+    vi.spyOn(dashboardApi, 'fetchRagAnalytics').mockResolvedValue({
+      totalQueries: 0,
+      groundedRatePercent: 0,
+      refusalRatePercent: 0,
+      avgSimilarityPercent: 0,
+      avgFirstTokenMs: 0,
+      avgTotalMs: 0,
+      feedback: { up: 0, down: 0, satisfactionPercent: null },
+      providerBreakdown: { ollama: 0, gemini: 0 },
+      dailyTrend: [
+        { date: '2026-12-03', queries: 0, grounded: 0, refusals: 0 },
+        { date: '2026-12-04', queries: 0, grounded: 0, refusals: 0 },
+        { date: '2026-12-05', queries: 0, grounded: 0, refusals: 0 },
+        { date: '2026-12-06', queries: 0, grounded: 0, refusals: 0 },
+        { date: '2026-12-07', queries: 0, grounded: 0, refusals: 0 },
+        { date: '2026-12-08', queries: 0, grounded: 0, refusals: 0 },
+        { date: '2026-12-09', queries: 0, grounded: 0, refusals: 0 },
+      ],
+    });
+
+    renderDashboard();
+
+    await waitFor(() => {
+      expect(screen.getByText(/No RAG queries recorded in the last 7 days/i)).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('RAG Quality & Usage')).toBeInTheDocument();
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
   });
 });
