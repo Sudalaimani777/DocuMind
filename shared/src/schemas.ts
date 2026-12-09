@@ -52,7 +52,15 @@ export const uuidParamSchema = z.object({
   id: z.string().uuid('Invalid UUID format'),
 });
 
-export const documentFormatSchema = z.enum(['pdf', 'docx', 'xlsx', 'pptx']);
+export const documentFormatSchema = z.enum([
+  'pdf',
+  'docx',
+  'xlsx',
+  'pptx',
+  'md',
+  'txt',
+  'csv',
+]);
 
 export const documentGenreSchema = z.enum([
   'Technology',

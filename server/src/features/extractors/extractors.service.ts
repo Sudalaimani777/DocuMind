@@ -5,6 +5,9 @@ import { extractPdf } from './pdf.extractor.js';
 import { extractDocx } from './docx.extractor.js';
 import { extractExcel } from './excel.extractor.js';
 import { extractPptx } from './pptx.extractor.js';
+import { extractMarkdown } from './markdown.extractor.js';
+import { extractText } from './text.extractor.js';
+import { extractCsv } from './csv.extractor.js';
 
 type FormatExtractor = (buffer: Buffer) => Promise<ExtractionResult>;
 
@@ -13,6 +16,9 @@ const EXTRACTOR_REGISTRY: Record<DocumentFormat, FormatExtractor> = {
   docx: extractDocx,
   xlsx: extractExcel,
   pptx: extractPptx,
+  md: extractMarkdown,
+  txt: extractText,
+  csv: extractCsv,
 };
 
 /**

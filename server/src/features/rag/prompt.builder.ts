@@ -33,10 +33,28 @@ export function formatCoordinates(coordinates: CoordinatesDTO): string {
     } else {
       parts.push(`Sheet ${coordinates.sheetName}`);
     }
+  } else if (coordinates.rowStart !== undefined) {
+    if (coordinates.rowEnd !== undefined && coordinates.rowEnd !== coordinates.rowStart) {
+      parts.push(`Rows ${coordinates.rowStart}-${coordinates.rowEnd}`);
+    } else {
+      parts.push(`Row ${coordinates.rowStart}`);
+    }
   }
 
   if (coordinates.slideNumber !== undefined) {
     parts.push(`Slide ${coordinates.slideNumber}`);
+  }
+
+  if (coordinates.section !== undefined) {
+    parts.push(`Section ${coordinates.section}`);
+  }
+
+  if (coordinates.lineStart !== undefined) {
+    if (coordinates.lineEnd !== undefined && coordinates.lineEnd !== coordinates.lineStart) {
+      parts.push(`Lines ${coordinates.lineStart}-${coordinates.lineEnd}`);
+    } else {
+      parts.push(`Line ${coordinates.lineStart}`);
+    }
   }
 
   return parts.length > 0 ? parts.join(', ') : 'Document Excerpt';

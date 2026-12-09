@@ -72,6 +72,9 @@ export class DrizzleDashboardRepository implements IDashboardRepository {
       docx: 0,
       xlsx: 0,
       pptx: 0,
+      md: 0,
+      txt: 0,
+      csv: 0,
     };
 
     for (const row of formatRows) {

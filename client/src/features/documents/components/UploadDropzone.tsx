@@ -143,7 +143,7 @@ export function UploadDropzone({
         value={files}
         onValueChange={setFiles}
         inputId="dropzone-file-input"
-        accept=".pdf,.docx,.xlsx,.pptx"
+        accept=".pdf,.docx,.xlsx,.pptx,.md,.txt,.csv"
         maxFiles={MAX_FILES_PER_BATCH}
         maxSize={MAX_FILE_SIZE_BYTES}
         disabled={isUploading}
@@ -161,7 +161,7 @@ export function UploadDropzone({
               Drag &amp; drop files here
             </p>
             <p className="font-t05 text-t05 text-on-surface-variant font-normal">
-              PDF, Word, Excel, or PowerPoint (max 5 files, up to 10 MB each)
+              PDF, Word, Excel, PowerPoint, Markdown, Text, or CSV (max 10 files, up to 25 MB each)
             </p>
           </div>
           <FileUploadTrigger

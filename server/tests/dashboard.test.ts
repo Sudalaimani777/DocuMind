@@ -23,7 +23,7 @@ function makeMockDashboardRepo(): IDashboardRepository {
       totalDocuments: 5,
       totalChunks: 142,
       totalStorageBytes: 2_450_000,
-      formatDistribution: { pdf: 3, docx: 1, xlsx: 1, pptx: 0 },
+      formatDistribution: { pdf: 3, docx: 1, xlsx: 1, pptx: 0, md: 0, txt: 0, csv: 0 },
       genreDistribution: {
         Technology: 2,
         Science: 1,
@@ -78,7 +78,7 @@ describe('DashboardService & /api/v1/dashboard', () => {
       totalDocuments: 5,
       totalChunks: 142,
       totalStorageBytes: 2_450_000,
-      formatDistribution: { pdf: 3, docx: 1, xlsx: 1, pptx: 0 },
+      formatDistribution: { pdf: 3, docx: 1, xlsx: 1, pptx: 0, md: 0, txt: 0, csv: 0 },
       genreDistribution: {
         Technology: 2,
         Science: 1,

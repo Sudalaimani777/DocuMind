@@ -8,6 +8,9 @@ const FORMAT_CHECKBOXES: Array<{ value: DocumentFormat; label: string }> = [
   { value: 'docx', label: 'Word (.docx)' },
   { value: 'xlsx', label: 'Excel (.xlsx)' },
   { value: 'pptx', label: 'PowerPoint (.pptx)' },
+  { value: 'md', label: 'Markdown (.md)' },
+  { value: 'txt', label: 'Plain Text (.txt)' },
+  { value: 'csv', label: 'CSV (.csv)' },
 ];
 
 interface SearchFiltersSidebarProps {

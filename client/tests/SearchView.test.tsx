@@ -195,4 +195,24 @@ describe('SearchView (Clause & Document Search Engine)', () => {
     });
     expect(screen.getByText('19 chunks')).toBeInTheDocument();
   });
+
+  it('renders SearchFiltersSidebar checkboxes for Markdown (.md), Plain Text (.txt), and CSV (.csv)', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          items: [],
+          pagination: { totalItems: 0, totalPages: 0, currentPage: 1, limit: 50 },
+        },
+      },
+    });
+
+    renderSearchView('/search');
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Markdown (.md)')).toBeChecked();
+    });
+    expect(screen.getByLabelText('Plain Text (.txt)')).toBeChecked();
+    expect(screen.getByLabelText('CSV (.csv)')).toBeChecked();
+  });
 });

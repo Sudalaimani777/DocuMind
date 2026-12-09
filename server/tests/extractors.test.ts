@@ -6,6 +6,9 @@ import { extractPdf } from '../src/features/extractors/pdf.extractor.js';
 import { extractDocx } from '../src/features/extractors/docx.extractor.js';
 import { extractExcel } from '../src/features/extractors/excel.extractor.js';
 import { extractPptx } from '../src/features/extractors/pptx.extractor.js';
+import { extractMarkdown } from '../src/features/extractors/markdown.extractor.js';
+import { extractText } from '../src/features/extractors/text.extractor.js';
+import { extractCsv } from '../src/features/extractors/csv.extractor.js';
 
 /**
  * Builds a minimal, valid multi-page PDF 1.4 binary buffer with exact byte xref offsets.
@@ -311,14 +314,119 @@ describe('Milestone 1.6: Multi-Format Content Extractors', () => {
     });
   });
 
+  describe('Markdown Extractor', () => {
+    it('splits by ATX headings with section, lineStart, and lineEnd while ignoring fenced code blocks', async () => {
+      const md = [
+        '\uFEFF# Overview',
+        'Intro paragraph.',
+        '```bash',
+        '# this is a bash comment, not a heading',
+        'echo "hello"',
+        '```',
+        '~~~python',
+        '# python comment',
+        'print(1)',
+        '~~~',
+        '## Authentication',
+        'Use Bearer tokens.',
+      ].join('\r\n');
+
+      const result = await extractMarkdown(Buffer.from(md, 'utf8'));
+
+      expect(result.isScanned).toBe(false);
+      expect(result.segments).toHaveLength(2);
+      expect(result.segments[0].coordinates).toEqual({
+        section: 'Overview',
+        lineStart: 1,
+        lineEnd: 10,
+      });
+      expect(result.segments[0].content).toContain('# this is a bash comment');
+      expect(result.segments[1].coordinates).toEqual({
+        section: 'Authentication',
+        lineStart: 11,
+        lineEnd: 12,
+      });
+      expect(result.segments[1].content).toContain('Use Bearer tokens.');
+    });
+
+    it('falls back to 40-line segments when no headings exist', async () => {
+      const lines = Array.from({ length: 45 }, (_, i) => `Line ${i + 1}`);
+      const result = await extractMarkdown(Buffer.from(lines.join('\n'), 'utf8'));
+
+      expect(result.isScanned).toBe(false);
+      expect(result.segments).toHaveLength(2);
+      expect(result.segments[0].coordinates).toEqual({ lineStart: 1, lineEnd: 40 });
+      expect(result.segments[1].coordinates).toEqual({ lineStart: 41, lineEnd: 45 });
+    });
+  });
+
+  describe('Plain Text Extractor', () => {
+    it('strips BOM, normalizes CRLF, splits into 40-line segments, and skips empty segments', async () => {
+      const lines = [
+        '\uFEFFFirst line',
+        ...Array.from({ length: 39 }, (_, i) => `Line ${i + 2}`),
+        ...Array.from({ length: 40 }, () => '   '),
+        'Line 81 content',
+      ];
+      const result = await extractText(Buffer.from(lines.join('\r\n'), 'utf8'));
+
+      expect(result.isScanned).toBe(false);
+      expect(result.segments).toHaveLength(2);
+      expect(result.segments[0].coordinates).toEqual({ lineStart: 1, lineEnd: 40 });
+      expect(result.segments[0].content.startsWith('First line')).toBe(true);
+      expect(result.segments[1].coordinates).toEqual({ lineStart: 81, lineEnd: 81 });
+      expect(result.segments[1].content).toBe('Line 81 content');
+    });
+  });
+
+  describe('CSV Extractor', () => {
+    it('formats rows as Markdown tables, preserves header on 20-row slices, and escapes pipes/newlines', async () => {
+      const header = 'id,name,notes';
+      const dataRows = Array.from({ length: 45 }, (_, i) => {
+        if (i === 0) return `1,"Alice | Bob","line1\nline2"`;
+        return `${i + 1},User ${i + 1},ok`;
+      });
+      const csv = [header, ...dataRows].join('\n');
+
+      const result = await extractCsv(Buffer.from(csv, 'utf8'));
+
+      expect(result.isScanned).toBe(false);
+      expect(result.segments).toHaveLength(3);
+
+      expect(result.segments[0].coordinates).toEqual({ rowStart: 2, rowEnd: 21 });
+      expect(result.segments[0].content).toContain('| id | name | notes |');
+      expect(result.segments[0].content).toContain('| 1 | Alice \\| Bob | line1 line2 |');
+
+      expect(result.segments[1].coordinates).toEqual({ rowStart: 22, rowEnd: 41 });
+      expect(result.segments[1].content).toContain('| id | name | notes |');
+      expect(result.segments[1].content).toContain('| 21 | User 21 | ok |');
+
+      expect(result.segments[2].coordinates).toEqual({ rowStart: 42, rowEnd: 46 });
+      expect(result.segments[2].content).toContain('| id | name | notes |');
+      expect(result.segments[2].content).toContain('| 45 | User 45 | ok |');
+    });
+  });
+
   describe('Unified Extractor Dispatcher', () => {
     it('routes supported formats and rejects unsupported formats', async () => {
       const xlsxBuf = buildTestXlsxBuffer();
       const res = await extractDocumentContent(xlsxBuf, 'xlsx');
       expect(res.segments.length).toBeGreaterThan(0);
 
+      const mdRes = await extractDocumentContent(Buffer.from('# Title\nBody', 'utf8'), 'md');
+      expect(mdRes.segments).toHaveLength(1);
+      expect(mdRes.segments[0].coordinates.section).toBe('Title');
+
+      const txtRes = await extractDocumentContent(Buffer.from('Hello world', 'utf8'), 'txt');
+      expect(txtRes.segments).toHaveLength(1);
+      expect(txtRes.segments[0].coordinates).toEqual({ lineStart: 1, lineEnd: 1 });
+
+      const csvRes = await extractDocumentContent(Buffer.from('a,b\n1,2', 'utf8'), 'csv');
+      expect(csvRes.segments).toHaveLength(1);
+      expect(csvRes.segments[0].coordinates).toEqual({ rowStart: 2, rowEnd: 2 });
+
       await expect(
-        extractDocumentContent(Buffer.from('text'), 'txt' as unknown as 'pdf')
+        extractDocumentContent(Buffer.from('binary'), 'png' as unknown as 'pdf')
       ).rejects.toThrow(/Unsupported document format/);
     });
   });

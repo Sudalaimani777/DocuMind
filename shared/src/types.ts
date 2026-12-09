@@ -1,4 +1,4 @@
-export type DocumentFormat = 'pdf' | 'docx' | 'xlsx' | 'pptx';
+export type DocumentFormat = 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'md' | 'txt' | 'csv';
 
 export type DocumentGenre =
   | 'Technology'
@@ -50,6 +50,9 @@ export interface CoordinatesDTO {
   rowStart?: number;
   rowEnd?: number;
   slideNumber?: number;
+  section?: string;
+  lineStart?: number;
+  lineEnd?: number;
   isOcr?: boolean;
 }
 
@@ -195,6 +198,9 @@ export interface DashboardFormatDistributionDTO {
   docx: number;
   xlsx: number;
   pptx: number;
+  md: number;
+  txt: number;
+  csv: number;
 }
 
 export interface DashboardQueueMetricsDTO {

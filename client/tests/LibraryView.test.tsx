@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, AxiosHeaders } from 'axios';
 import type { DocumentDTO } from '@documind/shared';
 import { LibraryView } from '../src/features/documents/views/LibraryView';
+import { FormatBadge } from '../src/features/documents/components/FormatBadge';
 import { useAuthStore } from '../src/core/store/authStore';
 import { useDocumentUploadStore } from '../src/features/documents/stores/useDocumentUploadStore';
 import { apiClient } from '../src/core/api/client';
@@ -273,5 +274,23 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
 
     expect(await screen.findByText('Kokakola.pdf')).toBeInTheDocument();
     expect(screen.getByText('Indexing for search (78%)')).toBeInTheDocument();
+  });
+
+  it('renders FormatBadge pills for md, txt, and csv with format-specific styling', () => {
+    render(
+      <div>
+        <FormatBadge fileType="md" />
+        <FormatBadge fileType="txt" />
+        <FormatBadge fileType="csv" />
+      </div>
+    );
+
+    const mdBadge = screen.getByText('MD');
+    const txtBadge = screen.getByText('TXT');
+    const csvBadge = screen.getByText('CSV');
+
+    expect(mdBadge).toHaveClass('bg-md-bg', 'text-md-text', 'border-md-border');
+    expect(txtBadge).toHaveClass('bg-txt-bg', 'text-txt-text', 'border-txt-border');
+    expect(csvBadge).toHaveClass('bg-csv-bg', 'text-csv-text', 'border-csv-border');
   });
 });

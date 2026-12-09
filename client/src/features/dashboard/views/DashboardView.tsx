@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
+  FileCode,
   Files,
   FileSpreadsheet,
   FileText,
@@ -82,6 +83,27 @@ const FORMAT_META: Array<{
     iconClass: 'text-pptx-text',
     Icon: Presentation,
   },
+  {
+    key: 'md',
+    label: 'Markdown',
+    color: '#7E22CE',
+    iconClass: 'text-md-text',
+    Icon: FileCode,
+  },
+  {
+    key: 'txt',
+    label: 'Plain Text',
+    color: '#374151',
+    iconClass: 'text-txt-text',
+    Icon: FileText,
+  },
+  {
+    key: 'csv',
+    label: 'CSV',
+    color: '#0F766E',
+    iconClass: 'text-csv-text',
+    Icon: FileSpreadsheet,
+  },
 ];
 
 function renderDocIcon(subtitle: string) {
@@ -94,6 +116,15 @@ function renderDocIcon(subtitle: string) {
   }
   if (fmt === 'pptx') {
     return <Presentation className="w-4 h-4 text-pptx-text shrink-0" aria-hidden="true" />;
+  }
+  if (fmt === 'md') {
+    return <FileCode className="w-4 h-4 text-md-text shrink-0" aria-hidden="true" />;
+  }
+  if (fmt === 'txt') {
+    return <FileText className="w-4 h-4 text-txt-text shrink-0" aria-hidden="true" />;
+  }
+  if (fmt === 'csv') {
+    return <FileSpreadsheet className="w-4 h-4 text-csv-text shrink-0" aria-hidden="true" />;
   }
   return <FileText className="w-4 h-4 text-pdf-text shrink-0" aria-hidden="true" />;
 }
@@ -181,7 +212,10 @@ export default function DashboardView() {
   const activeGenreSlices = genreChartData.filter((d) => d.value > 0);
 
   const formatChartData = FORMAT_META.map((item) => {
-    const count = stats?.formatDistribution[item.key] ?? 0;
+    const distribution = stats?.formatDistribution as
+      | Partial<Record<DocumentFormat, number>>
+      | undefined;
+    const count = distribution?.[item.key] ?? 0;
     const pct = totalDocuments > 0 ? Math.round((count / totalDocuments) * 100) : 0;
     return {
       key: item.key,

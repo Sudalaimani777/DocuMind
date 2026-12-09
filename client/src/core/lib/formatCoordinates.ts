@@ -15,9 +15,25 @@ export function formatCoordinates(coords: CoordinatesDTO, chunkIndex = 0): strin
     } else {
       parts.push(`Sheet: ${coords.sheetName}`);
     }
+  } else if (coords.rowStart !== undefined && coords.rowEnd !== undefined) {
+    parts.push(
+      coords.rowStart === coords.rowEnd
+        ? `Row ${coords.rowStart}`
+        : `Rows ${coords.rowStart}–${coords.rowEnd}`
+    );
   }
   if (coords.slideNumber !== undefined) {
     parts.push(`Slide ${coords.slideNumber}`);
+  }
+  if (coords.section) {
+    parts.push(`Section ${coords.section}`);
+  }
+  if (coords.lineStart !== undefined) {
+    if (coords.lineEnd !== undefined && coords.lineEnd !== coords.lineStart) {
+      parts.push(`Lines ${coords.lineStart}–${coords.lineEnd}`);
+    } else {
+      parts.push(`Line ${coords.lineStart}`);
+    }
   }
 
   if (parts.length === 0) {

@@ -15,6 +15,8 @@ import { useSearchQuery } from '../hooks/useSearchQuery';
 import { useSearchSync } from '../hooks/useSearchSync';
 import { useSearchStore } from '../store/searchStore';
 
+const ALL_FORMATS: DocumentFormat[] = ['pdf', 'docx', 'xlsx', 'pptx', 'md', 'txt', 'csv'];
+
 const MODE_OPTIONS: Array<{ id: SearchMode; label: string; description: string }> = [
   {
     id: 'hybrid',
@@ -45,12 +47,7 @@ function datePresetToStartIso(preset: DatePreset): string {
 export function SearchView() {
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
   const [minConfidence, setMinConfidence] = useState<number>(0);
-  const [selectedFormats, setSelectedFormats] = useState<DocumentFormat[]>([
-    'pdf',
-    'docx',
-    'xlsx',
-    'pptx',
-  ]);
+  const [selectedFormats, setSelectedFormats] = useState<DocumentFormat[]>(ALL_FORMATS);
 
   const mode = useSearchStore((s) => s.mode);
   const format = useSearchStore((s) => s.format);
@@ -105,7 +102,7 @@ export function SearchView() {
     const startMs = startDate ? new Date(startDate).getTime() : null;
     return items.filter((doc) => {
       if (
-        effectiveSelectedFormats.length < 4 &&
+        effectiveSelectedFormats.length < ALL_FORMATS.length &&
         !effectiveSelectedFormats.includes(doc.fileType as DocumentFormat)
       ) {
         return false;
@@ -120,7 +117,10 @@ export function SearchView() {
     if (effectiveSelectedFormats.length === 0) return [];
     const raw = searchQuery.data?.results ?? [];
     return raw.filter((item) => {
-      if (effectiveSelectedFormats.length < 4 && !effectiveSelectedFormats.includes(item.fileType)) {
+      if (
+        effectiveSelectedFormats.length < ALL_FORMATS.length &&
+        !effectiveSelectedFormats.includes(item.fileType)
+      ) {
         return false;
       }
       if (minConfidence > 0 && getMatchConfidencePercent(item) < minConfidence) return false;
@@ -129,7 +129,12 @@ export function SearchView() {
   }, [searchQuery.data?.results, effectiveSelectedFormats, minConfidence]);
 
   const hasActiveFilters = Boolean(
-    format || startDate || endDate || documentId || minConfidence > 0 || effectiveSelectedFormats.length < 4
+    format ||
+      startDate ||
+      endDate ||
+      documentId ||
+      minConfidence > 0 ||
+      effectiveSelectedFormats.length < ALL_FORMATS.length
   );
 
   const handleFormatToggle = (target: DocumentFormat) => {
@@ -146,7 +151,7 @@ export function SearchView() {
   };
 
   const handleResetAllFilters = () => {
-    setSelectedFormats(['pdf', 'docx', 'xlsx', 'pptx']);
+    setSelectedFormats(ALL_FORMATS);
     setDatePreset('all');
     setMinConfidence(0);
     resetStoreFilters();
@@ -238,7 +243,7 @@ export function SearchView() {
                   Select at least one file format
                 </h2>
                 <p className="font-t04 text-t04 text-on-surface-variant">
-                  Enable PDF, Word, Excel, or PowerPoint in the Filters panel to view matching clauses.
+                  Enable PDF, Word, Excel, PowerPoint, Markdown, Text, or CSV in the Filters panel to view matching clauses.
                 </p>
               </div>
               <button

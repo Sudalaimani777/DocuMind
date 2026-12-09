@@ -218,6 +218,12 @@ function getFormatBadgeClass(ext: string): string {
     case 'PPTX':
     case 'PPT':
       return 'bg-pptx-bg text-pptx-text border-pptx-border';
+    case 'MD':
+      return 'bg-md-bg text-md-text border-md-border';
+    case 'TXT':
+      return 'bg-txt-bg text-txt-text border-txt-border';
+    case 'CSV':
+      return 'bg-csv-bg text-csv-text border-csv-border';
     default:
       return 'bg-surface-subtle text-on-surface border-outline';
   }

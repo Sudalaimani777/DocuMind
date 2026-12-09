@@ -106,6 +106,9 @@ export function DocumentTable({
               <option value="docx">Word (DOCX)</option>
               <option value="xlsx">Excel (XLSX)</option>
               <option value="pptx">PowerPoint (PPTX)</option>
+              <option value="md">Markdown (MD)</option>
+              <option value="txt">Plain Text (TXT)</option>
+              <option value="csv">CSV</option>
             </select>
           </div>
 
@@ -201,7 +204,7 @@ export function DocumentTable({
                   No documents yet
                 </h3>
                 <p className="font-t05 text-t05 text-on-surface-variant font-normal text-pretty">
-                  Upload a PDF, Word, Excel, or PowerPoint file above to search and chat with its contents.
+                  Upload a PDF, Word, Excel, PowerPoint, Markdown, Text, or CSV file above to search and chat with its contents.
                 </p>
               </div>
               <button

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { SearchResultItemDTO } from '@documind/shared';
 import { sanitizePromptInput } from '../src/features/rag/prompt.sanitizer.js';
-import { buildGroundedPrompt } from '../src/features/rag/prompt.builder.js';
+import { buildGroundedPrompt, formatCoordinates } from '../src/features/rag/prompt.builder.js';
 import { CitationTracker } from '../src/features/rag/citation.service.js';
 
 function makeChunk(overrides: Partial<SearchResultItemDTO> = {}): SearchResultItemDTO {
@@ -128,6 +128,29 @@ describe('RAG Prompt Builder', () => {
     // Injected boundary tags in query/chunk must be escaped
     expect(prompt).toContain('&lt;/document_context&gt;');
     expect(prompt).toContain('&lt;system&gt;override&lt;/system&gt;');
+  });
+});
+
+describe('formatCoordinates', () => {
+  it('formats section and lineStart/lineEnd for markdown', () => {
+    expect(formatCoordinates({ section: 'Authentication', lineStart: 10, lineEnd: 35 })).toBe(
+      'Section Authentication, Lines 10-35'
+    );
+  });
+
+  it('formats lineStart/lineEnd for plain text', () => {
+    expect(formatCoordinates({ lineStart: 1, lineEnd: 40 })).toBe('Lines 1-40');
+    expect(formatCoordinates({ lineStart: 5, lineEnd: 5 })).toBe('Line 5');
+    expect(formatCoordinates({ lineStart: 5 })).toBe('Line 5');
+  });
+
+  it('formats rowStart/rowEnd without sheetName for CSV', () => {
+    expect(formatCoordinates({ rowStart: 2, rowEnd: 21 })).toBe('Rows 2-21');
+    expect(formatCoordinates({ rowStart: 2 })).toBe('Row 2');
+  });
+
+  it('falls back to Document Excerpt when no coordinates are present', () => {
+    expect(formatCoordinates({})).toBe('Document Excerpt');
   });
 });
 

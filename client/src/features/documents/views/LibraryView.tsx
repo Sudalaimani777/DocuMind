@@ -60,7 +60,7 @@ export function LibraryView() {
             Documents
           </h1>
           <p className="font-t04 text-t04 text-on-surface-variant text-pretty">
-            Upload PDF, Word, Excel, or PowerPoint files to search and ask questions.
+            Upload PDF, Word, Excel, PowerPoint, Markdown, Text, or CSV files to search and ask questions.
           </p>
         </div>
 
@@ -69,7 +69,7 @@ export function LibraryView() {
             ref={fileInputRef}
             type="file"
             multiple
-            accept=".pdf,.docx,.xlsx,.pptx"
+            accept=".pdf,.docx,.xlsx,.pptx,.md,.txt,.csv"
             className="sr-only"
             onChange={(e) => {
               const picked = Array.from(e.target.files ?? []);
