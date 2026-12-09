@@ -483,19 +483,23 @@ export default function DashboardView() {
           </header>
 
           <div className="flex items-center gap-4 my-auto">
-            <div className="grid grid-rows-4 h-44 shrink-0">
-              {formatChartData.map(({ key, name, iconClass, Icon }) => (
+            <div className="grid grid-rows-7 h-56 shrink-0">
+              {formatChartData.map(({ key, name, color, iconClass, Icon }) => (
                 <div key={key} className="flex items-center gap-2">
-                  <Icon className={`w-4 h-4 ${iconClass} shrink-0`} aria-hidden="true" />
+                  <Icon
+                    className={`w-4 h-4 ${iconClass} shrink-0`}
+                    style={{ color }}
+                    aria-hidden="true"
+                  />
                   <span className="font-t04 text-t04-medium text-on-surface">{name}</span>
                 </div>
               ))}
             </div>
 
-            <div className="relative flex-1 min-w-[100px] h-44">
+            <div className="relative flex-1 min-w-[100px] h-56">
               <div
                 aria-hidden="true"
-                className="absolute inset-0 grid grid-rows-4 pointer-events-none"
+                className="absolute inset-0 grid grid-rows-7 pointer-events-none"
               >
                 {formatChartData.map(({ key }) => (
                   <div key={key} className="flex items-center">
@@ -541,7 +545,7 @@ export default function DashboardView() {
               </div>
             </div>
 
-            <div className="grid grid-rows-4 h-44 shrink-0 text-right">
+            <div className="grid grid-rows-7 h-56 shrink-0 text-right">
               {formatChartData.map(({ key, count, pct }) => (
                 <div key={key} className="flex items-center justify-end">
                   <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">

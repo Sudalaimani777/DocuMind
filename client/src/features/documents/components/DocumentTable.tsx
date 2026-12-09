@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, FolderOpen, RefreshCw, Search, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, Eye, FolderOpen, RefreshCw, Search, Trash2, Upload } from 'lucide-react';
 import type { DocumentDTO, DocumentFormat, DocumentStatus } from '@documind/shared';
 import { FormatBadge, FormatIcon } from './FormatBadge';
 import { StatusBadge } from './StatusBadge';
 import { formatFileSize, formatShortDate } from '../utils/formatters';
+import { useDocumentViewerStore } from '../stores/useDocumentViewerStore';
 
 interface DocumentTableProps {
   documents: DocumentDTO[];
@@ -51,6 +52,7 @@ export function DocumentTable({
   onDelete,
   onUploadClick,
 }: DocumentTableProps) {
+  const openViewer = useDocumentViewerStore((s) => s.openViewer);
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const visibleDocs = normalizedQuery
     ? documents.filter(
@@ -281,6 +283,18 @@ export function DocumentTable({
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
+                        {doc.status === 'completed' ? (
+                          <button
+                            type="button"
+                            onClick={() => openViewer({ documentId: doc.id })}
+                            aria-label={`View Document ${doc.originalFilename}`}
+                            title="View Document"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface text-on-surface border border-outline hover:bg-surface-subtle font-t05 text-t05 transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+                          >
+                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>View</span>
+                          </button>
+                        ) : null}
                         <Link
                           to={`/chat/${doc.id}`}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface text-on-surface border border-outline hover:bg-surface-subtle font-t05 text-t05 transition-colors duration-instant ease-instant"

@@ -22,6 +22,7 @@
     "figma-squircle": "^1.1.0",
     "lucide-react": "^1.79.0",
     "motion": "^14.14.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.92.0",

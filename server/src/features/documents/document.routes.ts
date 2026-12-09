@@ -7,7 +7,7 @@ import { uploadDocumentsMiddleware } from '../../core/middleware/upload.middlewa
 import { validate } from '../../core/middleware/validate.js';
 import { validateMagicBytes } from '../../core/middleware/validateMagicBytes.js';
 import type { DocumentController } from './document.controller.js';
-import { listDocumentsQuerySchema } from './document.schema.js';
+import { listDocumentsQuerySchema, rawDocumentQuerySchema } from './document.schema.js';
 
 /**
  * Mounts /api/v1/documents endpoints with auth, rate limiting, and Zod validation.
@@ -31,6 +31,14 @@ export function createDocumentsRouter(documentController: DocumentController): R
     generalLimiter,
     validate({ query: listDocumentsQuerySchema }),
     asyncErrorWrapper((req, res, next) => documentController.list(req, res, next))
+  );
+
+  router.get(
+    '/:id/raw',
+    requireAuth,
+    generalLimiter,
+    validate({ params: uuidParamSchema, query: rawDocumentQuerySchema }),
+    asyncErrorWrapper((req, res, next) => documentController.getRaw(req, res, next))
   );
 
   router.get(

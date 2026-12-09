@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { DocumentChunkDTO, DocumentDTO } from '@documind/shared';
-import { NotFoundError } from '../../core/errors/AppError.js';
+import { AppError, NotFoundError } from '../../core/errors/AppError.js';
 import type { ValidatedUploadFile } from '../../core/middleware/validateMagicBytes.js';
 import type { DocumentProcessingQueue } from '../processing/queue.js';
 import type { SseService } from '../processing/sse.service.js';
@@ -26,6 +26,16 @@ export interface PaginatedDocumentsResult {
     limit: number;
   };
 }
+
+const MIME_TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  md: 'text/markdown; charset=utf-8',
+  txt: 'text/plain; charset=utf-8',
+  csv: 'text/csv; charset=utf-8',
+};
 
 function deriveTitle(filename: string, customTitle?: string): string {
   if (customTitle && customTitle.trim().length > 0) {
@@ -141,6 +151,46 @@ export class DocumentService {
     return {
       document,
       chunks: found.chunks,
+    };
+  }
+
+  async getRawDocument(
+    documentId: string,
+    userId: string
+  ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
+    const found = await this.documentRepository.findByIdForUser(documentId, userId);
+    if (!found) {
+      throw new NotFoundError('Document not found.');
+    }
+
+    let response: globalThis.Response;
+    try {
+      response = await fetch(found.document.storageUrl, {
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch {
+      throw new AppError(
+        'Unable to retrieve raw document from storage.',
+        502,
+        'STORAGE_FETCH_FAILED'
+      );
+    }
+
+    if (!response.ok) {
+      throw new AppError(
+        'Unable to retrieve raw document from storage.',
+        502,
+        'STORAGE_FETCH_FAILED'
+      );
+    }
+
+    const buffer = Buffer.from(await response.arrayBuffer());
+    const mimeType = MIME_TYPES[found.document.fileType] ?? 'application/octet-stream';
+
+    return {
+      buffer,
+      mimeType,
+      filename: found.document.originalFilename,
     };
   }
 

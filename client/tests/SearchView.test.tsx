@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SearchResponseDTO } from '@documind/shared';
 import { SearchView } from '../src/features/search/views/SearchView';
 import { useSearchStore } from '../src/features/search/store/searchStore';
+import { useDocumentViewerStore } from '../src/features/documents/stores/useDocumentViewerStore';
 import { apiClient } from '../src/core/api/client';
 
 function renderSearchView(initialEntry = '/search') {
@@ -54,6 +55,7 @@ const SAMPLE_RESPONSE: SearchResponseDTO = {
 describe('SearchView (Clause & Document Search Engine)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    useDocumentViewerStore.getState().closeViewer();
     useSearchStore.setState({
       query: '',
       mode: 'hybrid',
@@ -214,5 +216,32 @@ describe('SearchView (Clause & Document Search Engine)', () => {
     });
     expect(screen.getByLabelText('Plain Text (.txt)')).toBeChecked();
     expect(screen.getByLabelText('CSV (.csv)')).toBeChecked();
+  });
+
+  it('opens DocumentViewerStore with chunk coordinates when clicking "Open in Viewer" in SourceChunkDrawer', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: SAMPLE_RESPONSE,
+      },
+    });
+
+    renderSearchView('/search?q=indemnity%20cap');
+
+    await waitFor(() => {
+      expect(screen.getByText('Enterprise Addendum')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Inspect Source Clause/i }));
+
+    const openViewerBtn = await screen.findByRole('button', { name: /Open in Viewer/i });
+    await user.click(openViewerBtn);
+
+    const viewerState = useDocumentViewerStore.getState();
+    expect(viewerState.isOpen).toBe(true);
+    expect(viewerState.documentId).toBe('11111111-1111-4111-8111-111111111111');
+    expect(viewerState.targetChunkId).toBe('chunk-1');
+    expect(viewerState.targetCoordinates).toEqual({ pageNumber: 14 });
   });
 });

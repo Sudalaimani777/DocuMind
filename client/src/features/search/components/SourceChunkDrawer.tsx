@@ -1,8 +1,9 @@
-import { ExternalLink, X } from 'lucide-react';
+import { ExternalLink, Eye, X } from 'lucide-react';
 import type { SearchResultItemDTO } from '@documind/shared';
 import { Drawer } from '../../../components/layout/Drawer';
 import { formatCoordinates } from '../../../core/lib/formatCoordinates';
 import { FormatBadge } from '../../documents/components/FormatBadge';
+import { useDocumentViewerStore } from '../../documents/stores/useDocumentViewerStore';
 
 interface SourceChunkDrawerProps {
   result: SearchResultItemDTO | null;
@@ -14,6 +15,7 @@ interface SourceChunkDrawerProps {
  * score breakdown, and a link to open the original file.
  */
 export function SourceChunkDrawer({ result, onClose }: SourceChunkDrawerProps) {
+  const openViewer = useDocumentViewerStore((s) => s.openViewer);
   const coordinateLabel = result
     ? formatCoordinates(result.coordinates, result.chunkIndex)
     : '';
@@ -88,20 +90,37 @@ export function SourceChunkDrawer({ result, onClose }: SourceChunkDrawerProps) {
           </div>
 
           <footer className="flex items-center justify-between gap-15 pt-20 border-t border-outline">
-            <a
-              href={result.storageUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-15 py-2.5 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-subtle font-t04 text-t04-medium transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
-            >
-              <span>Open Original File</span>
-              <ExternalLink className="w-4 h-4" aria-hidden="true" />
-            </a>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() =>
+                  openViewer({
+                    documentId: result.documentId,
+                    chunkId: result.chunkId,
+                    coordinates: result.coordinates,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-15 py-2.5 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-subtle font-t04 text-t04-medium transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+              >
+                <Eye className="w-4 h-4" aria-hidden="true" />
+                <span>Open in Viewer</span>
+              </button>
+
+              <a
+                href={result.storageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-15 py-2.5 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-subtle font-t04 text-t04-medium transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+              >
+                <span>Open Original File</span>
+                <ExternalLink className="w-4 h-4" aria-hidden="true" />
+              </a>
+            </div>
 
             <button
               type="button"
               onClick={onClose}
-              className="px-20 py-2.5 rounded-md bg-secondary text-on-secondary font-t04 text-t04-medium hover:bg-primary hover:text-on-primary transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+              className="px-20 py-2.5 rounded-md bg-secondary text-on-secondary font-t04 text-t04-medium hover:bg-primary hover:text-on-primary transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus shrink-0"
             >
               Done
             </button>

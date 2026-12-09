@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { DocumentUploadQuery } from '@documind/shared';
 import { BaseController } from '../../core/controllers/BaseController.js';
 import { BadRequestError, UnauthorizedError } from '../../core/errors/AppError.js';
-import type { ListDocumentsQuery } from './document.schema.js';
+import type { ListDocumentsQuery, RawDocumentQuery } from './document.schema.js';
 import type { DocumentService } from './document.service.js';
 
 /**
@@ -72,6 +72,34 @@ export class DocumentController extends BaseController {
       const documentId = params?.id ?? String(req.params.id);
       const result = await this.documentService.getDocumentById(documentId, req.user.id);
       this.handleSuccess(res, result);
+    } catch (error) {
+      this.handleError(error, next);
+    }
+  }
+
+  async getRaw(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError();
+      }
+      const params = res.locals.validated?.params as { id: string } | undefined;
+      const documentId = params?.id ?? String(req.params.id);
+      const query = res.locals.validated?.query as RawDocumentQuery | undefined;
+      const download = query?.download ?? false;
+
+      const { buffer, mimeType, filename } = await this.documentService.getRawDocument(
+        documentId,
+        req.user.id
+      );
+
+      const safeFilename = filename.replace(/["\\\r\n]/g, '_');
+      const disposition = download ? 'attachment' : 'inline';
+
+      res.setHeader('Content-Type', mimeType);
+      res.setHeader('Content-Disposition', `${disposition}; filename="${safeFilename}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.status(200).send(buffer);
     } catch (error) {
       this.handleError(error, next);
     }

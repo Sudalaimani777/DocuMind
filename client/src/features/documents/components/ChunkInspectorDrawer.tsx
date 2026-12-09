@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Eye, Loader2, X } from 'lucide-react';
 import { useDocumentDetailQuery } from '../hooks/useDocuments';
 import { useDocumentUploadStore } from '../stores/useDocumentUploadStore';
+import { useDocumentViewerStore } from '../stores/useDocumentViewerStore';
 import { FormatBadge } from './FormatBadge';
 import { formatCoordinates, formatFileSize } from '../utils/formatters';
 
@@ -11,6 +12,7 @@ import { formatCoordinates, formatFileSize } from '../utils/formatters';
 export function ChunkInspectorDrawer() {
   const inspectedDocumentId = useDocumentUploadStore((s) => s.inspectedDocumentId);
   const closeInspector = useDocumentUploadStore((s) => s.closeInspector);
+  const openViewer = useDocumentViewerStore((s) => s.openViewer);
   const { data, isLoading, isError } = useDocumentDetailQuery(inspectedDocumentId);
 
   useEffect(() => {
@@ -50,14 +52,24 @@ export function ChunkInspectorDrawer() {
                 {data?.document.originalFilename ?? 'Loading document...'}
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={closeInspector}
-              aria-label="Close inspector"
-              className="w-9 h-9 rounded-pill hover:bg-surface-subtle flex items-center justify-center text-on-surface transition-colors duration-instant ease-instant shrink-0"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => openViewer({ documentId: inspectedDocumentId })}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-subtle font-t05 text-t05 transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+              >
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Open in Viewer</span>
+              </button>
+              <button
+                type="button"
+                onClick={closeInspector}
+                aria-label="Close inspector"
+                className="w-9 h-9 rounded-pill hover:bg-surface-subtle flex items-center justify-center text-on-surface transition-colors duration-instant ease-instant shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
           </header>
 
           {isLoading ? (
@@ -111,9 +123,26 @@ export function ChunkInspectorDrawer() {
                         <span className="px-2 py-0.5 rounded-pill bg-surface-subtle text-on-surface font-t05 text-t05">
                           {formatCoordinates(chunk.coordinates)}
                         </span>
-                        <span className="font-mono text-mono-sm text-on-surface-variant">
-                          #{chunk.chunkIndex + 1}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-mono-sm text-on-surface-variant">
+                            #{chunk.chunkIndex + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openViewer({
+                                documentId: inspectedDocumentId,
+                                chunkId: chunk.id,
+                                coordinates: chunk.coordinates,
+                              })
+                            }
+                            aria-label={`View section #${chunk.chunkIndex + 1} in viewer`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-subtle font-t05 text-t05 transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+                          >
+                            <Eye className="w-3 h-3" aria-hidden="true" />
+                            <span>Jump</span>
+                          </button>
+                        </div>
                       </div>
                       <p className="font-t04 text-t04 text-on-surface whitespace-pre-wrap break-words">
                         {chunk.content}
