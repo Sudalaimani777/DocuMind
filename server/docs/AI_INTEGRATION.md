@@ -1,4 +1,4 @@
-# Pluggable AI Integration Specification — DocuMind Server
+# Pluggable AI Integration Specification — DocMind Server
 
 > **Package**: `server/src/ai/`  
 > **Standard Dimension**: 768  
@@ -8,7 +8,7 @@
 
 ## 1. Pluggable AI Architectural Contracts
 
-DocuMind enforces a strict interface separation so that the ingestion worker and RAG controllers are agnostic to the active AI provider:
+DocMind enforces a strict interface separation so that the ingestion worker and RAG controllers are agnostic to the active AI provider:
 
 ```typescript
 export interface DocumentChunkExcerpt {
@@ -144,7 +144,7 @@ export function buildGroundedPrompt(query: string, chunks: DocumentChunkExcerpt[
 
   return `
 SYSTEM INSTRUCTION:
-You are DocuMind's Document Intelligence Assistant.
+You are DocMind's Document Intelligence Assistant.
 Your task is to answer the User Query STRICTLY AND SOLELY using the provided Context Excerpts below.
 
 CRITICAL RULES:

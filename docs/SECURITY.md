@@ -1,4 +1,4 @@
-# Security Architecture & Threat Defense — DocuMind
+# Security Architecture & Threat Defense — DocMind
 
 > **Status**: Production Security Policy  
 > **Frameworks**: OWASP Top 10 (Web) & OWASP Top 10 for LLM Applications
@@ -7,7 +7,7 @@
 
 ## 1. Threat Modeling Overview
 
-DocuMind ingests untrusted binary files from users and executes generative AI inference. This exposes the system to unique threat vectors:
+DocMind ingests untrusted binary files from users and executes generative AI inference. This exposes the system to unique threat vectors:
 * **MIME-Type Spoofing**: Malicious executables disguised as PDFs.
 * **Zip Bombs**: High-compression `.xlsx`/`.docx` archives designed to cause CPU and memory exhaustion.
 * **Path Traversal**: Manipulated filenames attempting to overwrite server files.
@@ -156,7 +156,7 @@ To prevent users from subverting the AI assistant:
 1. **System Prompt Isolation**: The system instruction is separated from user input.
 2. **Deterministic Grounding Directive**:
    ```
-   SYSTEM: You are DocuMind Assistant. Your sole task is to answer the user's question
+   SYSTEM: You are DocMind Assistant. Your sole task is to answer the user's question
    using ONLY the provided Context Excerpts below.
    - Every factual claim MUST cite its source: [DocName, Page X / Sheet Y].
    - If the answer is not contained in the excerpts, reply: "I cannot find this information in the provided documents."

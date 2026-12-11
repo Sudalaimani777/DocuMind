@@ -1,4 +1,4 @@
-# File Storage Architecture & Cloudinary Integration — DocuMind Server
+# File Storage Architecture & Cloudinary Integration — DocMind Server
 
 > **Package**: `server/src/features/upload/`  
 > **Storage Provider**: Cloudinary (SDK v2)  
@@ -8,7 +8,7 @@
 
 ## 1. Storage Architecture Overview
 
-DocuMind keeps server instances lightweight and stateless by **never storing permanent binary files on the local disk**:
+DocMind keeps server instances lightweight and stateless by **never storing permanent binary files on the local disk**:
 1. Files arrive in Express via `multer.memoryStorage()`.
 2. Binary magic numbers are checked via `file-type`.
 3. A `SHA-256` hash is calculated on the in-memory buffer to verify uniqueness.

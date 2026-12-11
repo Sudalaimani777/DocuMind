@@ -1,4 +1,4 @@
-# Component Inventory & Composite Patterns — DocuMind Client
+# Component Inventory & Composite Patterns — DocMind Client
 
 > **Package**: `client/src/components/` & `client/src/features/`  
 > **UI Primitives**: shadcn/ui (Radix Primitives) + Lucide React Icons
@@ -7,7 +7,7 @@
 
 ## 1. Component Architecture & Layering
 
-DocuMind divides components into two distinct layers:
+DocMind divides components into two distinct layers:
 1. **Reusable Primitives (`src/components/ui/`)**: Pure UI building blocks copied from shadcn/ui with no business or domain logic.
 2. **Domain Composite Components (`src/features/*/components/`)**: Composed feature components wired to TanStack Query hooks, Zustand stores, and domain event handlers.
 
@@ -15,7 +15,7 @@ DocuMind divides components into two distinct layers:
 
 ## 2. shadcn/ui Primitive Inventory (`src/components/ui/`)
 
-| Primitive Component | Underlying Radix Primitive | Role in DocuMind |
+| Primitive Component | Underlying Radix Primitive | Role in DocMind |
 | :--- | :--- | :--- |
 | **`Button`** | `@radix-ui/react-slot` | Primary actions, icon buttons, mode selector tabs. |
 | **`Card`** | Native Semantic Div | Search result cards, upload dropzone wrapper, stats cards. |

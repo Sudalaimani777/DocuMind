@@ -1,4 +1,4 @@
-# Client Engineering Rules & Frontend Directives — DocuMind
+# Client Engineering Rules & Frontend Directives — DocMind
 
 > **Target Scope**: `client/`  
 > **Audience**: Frontend Engineers & Autonomous Coding Agents  

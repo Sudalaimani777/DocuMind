@@ -3,12 +3,15 @@ dist/
 dist-ssr
 *.local
 .superpowers/
+.impeccable/
 .env
 .env.local
 *.tsbuildinfo
 
 # Phase Tracking Documentation (Local Only)
 docs/phase/
+docs/phase/superpowers/plans
+docs/phase/superpowers/specs
 
 # Logs
 logs

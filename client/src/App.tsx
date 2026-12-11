@@ -1,19 +1,14 @@
-import { useState } from 'react';
-import './App.css';
+import { RouterProvider } from 'react-router-dom';
+import { AppProviders } from './app/providers';
+import { router } from './app/routes';
+import { ErrorBoundary } from './components/layout/ErrorBoundary';
 
 export default function App() {
-  const [count, setCount] = useState(0);
-
   return (
-    <div className="app-container">
-      <h1>DocuMind</h1>
-      <p className="subtitle">AI-Powered Document Processing & Intelligent Search</p>
-      <div className="card">
-        <button onClick={() => setCount((c) => c + 1)}>
-          Count is {count}
-        </button>
-        <p>Client application initialized successfully.</p>
-      </div>
-    </div>
+    <ErrorBoundary>
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>
+    </ErrorBoundary>
   );
 }

@@ -1,4 +1,4 @@
-# System Requirements Specification (SRS) — DocuMind
+# System Requirements Specification (SRS) — DocMind
 
 > **Status**: Production Specification  
 > **Standard**: IEEE 830-compliant Functional & Non-Functional Requirements

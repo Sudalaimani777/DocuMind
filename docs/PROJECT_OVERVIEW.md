@@ -1,4 +1,4 @@
-# Project Overview — DocuMind
+# Project Overview — DocMind
 
 > **Tagline**: *Intelligence Beyond Documents*  
 > **Document Status**: Production Specification  
@@ -12,13 +12,13 @@ Modern knowledge organizations accumulate massive libraries of heterogeneous doc
 
 Traditional enterprise search systems treat documents as flat text dumps. They search for exact string matches without understanding conceptual intent, fail to capture tabular structures or slide hierarchies, and return entire documents rather than surgical answers. Conversely, generic generative AI tools hallucinate details because they lack deterministic citation boundaries linking generated answers back to the original source.
 
-**DocuMind** is an enterprise-grade document intelligence platform that bridges this gap. It ingests multi-format documents, preserves structural coordinates (pages, sheets, rows, and slides), generates 768-dimensional vector embeddings, and enables **hybrid search (keyword + semantic + Reciprocal Rank Fusion)** and **grounded RAG (Retrieval-Augmented Generation)** with interactive, verifiable citations.
+**DocMind** is an enterprise-grade document intelligence platform that bridges this gap. It ingests multi-format documents, preserves structural coordinates (pages, sheets, rows, and slides), generates 768-dimensional vector embeddings, and enables **hybrid search (keyword + semantic + Reciprocal Rank Fusion)** and **grounded RAG (Retrieval-Augmented Generation)** with interactive, verifiable citations.
 
 ---
 
 ## 2. Core Problem Statement
 
-| Challenge | Real-World Impact | How DocuMind Solves It |
+| Challenge | Real-World Impact | How DocMind Solves It |
 | :--- | :--- | :--- |
 | **Keyword Search Blindness** | Traditional full-text search misses synonyms, paraphrasing, and contextual meaning (e.g., searching "revenue growth" fails to match "top-line expansion"). | Combines PostgreSQL Full-Text Search (`tsvector`) with `pgvector` HNSW cosine similarity search (`<=>`) fused via Reciprocal Rank Fusion (RRF). |
 | **Loss of Coordinate Context** | Standard extractors flatten tabular rows in Excel, speaker notes in PowerPoint, and multi-column PDFs into unreadable text blobs. | Coordinate-aware parsers tag every text chunk with metadata: `pageNumber`, `sheetName`, `rowRange`, and `slideNumber`. |
@@ -32,15 +32,15 @@ Traditional enterprise search systems treat documents as flat text dumps. They s
 
 ### Persona A: Financial & Research Analyst
 * **Goal**: Query quarterly financial results across hundreds of spreadsheets and presentation decks.
-* **DocuMind Workflow**: Ingests `.xlsx` balance sheets and `.pptx` investor decks. Searches for "EBITDA margins in Q3" and receives an answer citing the exact Excel sheet and row range.
+* **DocMind Workflow**: Ingests `.xlsx` balance sheets and `.pptx` investor decks. Searches for "EBITDA margins in Q3" and receives an answer citing the exact Excel sheet and row range.
 
 ### Persona B: Legal & Compliance Officer
 * **Goal**: Audit vendor service level agreements (SLAs) and contractual terms across PDFs and Word documents.
-* **DocuMind Workflow**: Queries "penalties for service outage exceeding 4 hours". The AI assistant answers with direct citations linking to Page 14 of the master agreement.
+* **DocMind Workflow**: Queries "penalties for service outage exceeding 4 hours". The AI assistant answers with direct citations linking to Page 14 of the master agreement.
 
 ### Persona C: Technical Documentation Specialist
 * **Goal**: Search internal technical handbooks and engineering slides without reading through entire manuals.
-* **DocuMind Workflow**: Executes hybrid search, reviews highlighted search snippet cards, and chats across multiple documents simultaneously.
+* **DocMind Workflow**: Executes hybrid search, reviews highlighted search snippet cards, and chats across multiple documents simultaneously.
 
 ---
 
@@ -79,7 +79,7 @@ Traditional enterprise search systems treat documents as flat text dumps. They s
 
 ### In-Scope (Approved Features)
 1. Monorepo architecture (React 19 + Vite frontend, Express + TypeScript backend).
-2. Direct local/cloud service connections: PostgreSQL with `pgvector`, Redis, Cloudinary.
+2. Direct local/cloud service connections: Supabase PostgreSQL with `pgvector`, Redis, Cloudinary.
 3. Multi-format parsing: PDF, DOCX, XLSX, PPTX with coordinate preservation.
 4. Cryptographic deduplication (SHA-256) and magic-bytes file validation.
 5. Asynchronous BullMQ worker queue with live SSE progress stream.
