@@ -387,9 +387,12 @@ export function MercuryUpload({
       }
 
       if (ph === 'uploading' && !reduce) {
+        if (prog.current < shown) {
+          shown = prog.current;
+        }
         const owed = prog.current - shown;
-        hang = Math.min(1, hang + dt * (owed > 0.02 ? 3.4 : 0.6));
-        if (hang >= 1 && owed > 0.02 && drops.filter((d) => d.on).length < 6) {
+        hang = Math.min(1, hang + dt * (owed > 0.02 ? 3.4 : 0.75));
+        if (hang >= 1 && (owed > 0.02 || prog.current < 1) && drops.filter((d) => d.on).length < 6) {
           drops.push({
             x: sx + (Math.random() - 0.5) * 1.5,
             y: sy + 9,

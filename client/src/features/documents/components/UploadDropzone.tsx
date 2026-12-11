@@ -43,6 +43,23 @@ function getStageLabel(stage: JobStage | 'UPLOADING'): string {
   }
 }
 
+function getUploadProgress(stage: JobStage | 'UPLOADING', progress: number): number {
+  switch (stage) {
+    case 'UPLOADING':
+      return (progress / 100) * 0.1;
+    case 'COMPLETED':
+      return 1;
+    case 'FAILED':
+      return progress / 100;
+    case 'QUEUED':
+    case 'EXTRACTING':
+    case 'CHUNKING':
+    case 'EMBEDDING':
+    default:
+      return Math.max(0.1, progress / 100);
+  }
+}
+
 /**
  * Multi-file drag-and-drop dropzone built with @diceui/file-upload (circular progress previews),
  * duplicate conflict alert, and live SSE processing stage indicators.
@@ -186,7 +203,7 @@ export function UploadDropzone({
               fileName={item.filename}
               fileSizeLabel={formatFileSize(item.fileSize)}
               statusText={getStageLabel(item.stage)}
-              progress={item.stage === 'COMPLETED' ? 1 : item.progress / 100}
+              progress={getUploadProgress(item.stage, item.progress)}
               isFailed={item.stage === 'FAILED'}
               errorMessage={item.errorMessage}
               onDismiss={

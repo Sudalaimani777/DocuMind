@@ -137,6 +137,48 @@ describe('Milestone 1.7: Pluggable AI Adapters & BullMQ Worker Orchestrator', ()
       const failingAdapter = new OllamaAdapter('http://localhost:11434', failFetch);
       await expect(failingAdapter.generateEmbedding('test')).rejects.toThrow(/503/);
     });
+
+    it('runs multiple 32-chunk batches concurrently (<= 2) and preserves exact vector order', async () => {
+      let active = 0;
+      let maxActive = 0;
+      let callIndex = 0;
+      const batchSizes: number[] = [];
+
+      const fakeFetch: typeof fetch = async (_input, init) => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        const currentCall = callIndex++;
+        const body = JSON.parse(String(init?.body ?? '{}')) as { input: string[] };
+        batchSizes.push(body.input.length);
+
+        try {
+          // Delay the first batch longer so later batches resolve first
+          await new Promise((resolve) => setTimeout(resolve, currentCall === 0 ? 30 : 5));
+          const embeddings = body.input.map((text) => {
+            const idx = Number(text.split('-')[1]);
+            return make768Vector((idx + 1) * 0.0001);
+          });
+          return new Response(JSON.stringify({ embeddings }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        } finally {
+          active--;
+        }
+      };
+
+      const adapter = new OllamaAdapter('http://localhost:11434', fakeFetch);
+      const texts = Array.from({ length: 100 }, (_, i) => `chunk-${i}`);
+      const vectors = await adapter.generateBatchEmbeddings(texts);
+
+      expect(batchSizes).toEqual([32, 32, 32, 4]);
+      expect(maxActive).toBeGreaterThan(1);
+      expect(maxActive).toBeLessThanOrEqual(2);
+      expect(vectors).toHaveLength(100);
+      for (let i = 0; i < texts.length; i++) {
+        expect(vectors[i]).toEqual(make768Vector((i + 1) * 0.0001));
+      }
+    });
   });
 
   describe('GeminiAdapter', () => {
@@ -169,6 +211,50 @@ describe('Milestone 1.7: Pluggable AI Adapters & BullMQ Worker Orchestrator', ()
     it('throws when GEMINI_API_KEY is missing', async () => {
       const adapter = new GeminiAdapter('');
       await expect(adapter.generateEmbedding('hello')).rejects.toThrow(/GEMINI_API_KEY/);
+    });
+
+    it('runs multiple 100-chunk batches concurrently (<= 4) and preserves exact vector order', async () => {
+      let active = 0;
+      let maxActive = 0;
+      let callIndex = 0;
+      const batchSizes: number[] = [];
+
+      const fakeClient: GeminiEmbeddingClient = {
+        models: {
+          async embedContent(params) {
+            active++;
+            maxActive = Math.max(maxActive, active);
+            const currentCall = callIndex++;
+            const items = Array.isArray(params.contents) ? params.contents : [params.contents];
+            batchSizes.push(items.length);
+
+            try {
+              // Delay the first batch longer so later batches resolve first
+              await new Promise((resolve) => setTimeout(resolve, currentCall === 0 ? 30 : 5));
+              return {
+                embeddings: items.map((text) => {
+                  const idx = Number(text.split('-')[1]);
+                  return { values: make768Vector((idx + 1) * 0.0001) };
+                }),
+              };
+            } finally {
+              active--;
+            }
+          },
+        },
+      };
+
+      const adapter = new GeminiAdapter('test-api-key', fakeClient);
+      const texts = Array.from({ length: 450 }, (_, i) => `gemini-${i}`);
+      const vectors = await adapter.generateBatchEmbeddings(texts);
+
+      expect(batchSizes).toEqual([100, 100, 100, 100, 50]);
+      expect(maxActive).toBeGreaterThan(1);
+      expect(maxActive).toBeLessThanOrEqual(4);
+      expect(vectors).toHaveLength(450);
+      for (let i = 0; i < texts.length; i++) {
+        expect(vectors[i]).toEqual(make768Vector((i + 1) * 0.0001));
+      }
     });
   });
 
@@ -225,9 +311,16 @@ describe('Milestone 1.7: Pluggable AI Adapters & BullMQ Worker Orchestrator', ()
       expect((storedChunks![0].coordinates as CoordinatesDTO).sheetName).toBe('Financials');
       expect(events.map((e) => e.stage)).toEqual([
         'EXTRACTING',
+        'EXTRACTING',
+        'EXTRACTING',
         'CHUNKING',
         'EMBEDDING',
         'COMPLETED',
+      ]);
+      expect(events.filter((e) => e.stage === 'EXTRACTING').map((e) => e.progress)).toEqual([
+        15,
+        25,
+        35,
       ]);
     });
 
@@ -324,7 +417,7 @@ describe('Milestone 1.7: Pluggable AI Adapters & BullMQ Worker Orchestrator', ()
 
     it('extends BullMQ lock and emits intermediate progress across multi-batch embeddings', async () => {
       const wb = xlsx.utils.book_new();
-      for (let i = 1; i <= 20; i++) {
+      for (let i = 1; i <= 140; i++) {
         const sheet = xlsx.utils.aoa_to_sheet([
           ['Metric', 'Value'],
           [`KPI ${i}`, `${i * 100}`],
@@ -374,10 +467,10 @@ describe('Milestone 1.7: Pluggable AI Adapters & BullMQ Worker Orchestrator', ()
         }
       );
 
-      expect(batchSizes).toEqual([16, 4]);
-      expect(lockExtensions).toBe(2);
+      expect(batchSizes).toEqual([128, 12]);
+      expect(lockExtensions).toBe(3);
       const embeddingEvents = events.filter((e) => e.stage === 'EMBEDDING');
-      expect(embeddingEvents.map((e) => e.progress)).toEqual([70, 90]);
+      expect(embeddingEvents.map((e) => e.progress)).toEqual([70, 93]);
       expect(events[events.length - 1].stage).toBe('COMPLETED');
     });
   });

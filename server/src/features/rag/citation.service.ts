@@ -1,6 +1,6 @@
 import type { CitationDTO, SearchResultItemDTO } from '@documind/shared';
 
-const MAX_PENDING_BRACKET_LENGTH = 16;
+const MAX_PENDING_BRACKET_LENGTH = 32;
 
 /**
  * Tracks inline bracket citations (e.g., [1], [2]) across streamed LLM token
@@ -37,10 +37,10 @@ export class CitationTracker {
       const closeIdx = this.buffer.indexOf(']', openIdx + 1);
       if (closeIdx === -1) {
         this.buffer = this.buffer.slice(openIdx);
-        // Prevent unbounded buffering on unclosed '[' that cannot be a numeric citation
+        // Prevent unbounded buffering on unclosed '[' that cannot be a numeric citation list
         if (
           this.buffer.length > MAX_PENDING_BRACKET_LENGTH ||
-          !/^\[\d*$/.test(this.buffer)
+          !/^\[[\d,\s]*$/.test(this.buffer)
         ) {
           const nextOpen = this.buffer.indexOf('[', 1);
           this.buffer = nextOpen === -1 ? '' : this.buffer.slice(nextOpen);
@@ -57,31 +57,33 @@ export class CitationTracker {
 
       this.buffer = this.buffer.slice(closeIdx + 1);
 
-      if (!/^\d+$/.test(inner)) {
+      if (!/^\s*\d+(?:\s*,\s*\d+)*\s*$/.test(inner)) {
         continue;
       }
 
-      const index = Number.parseInt(inner, 10);
-      if (index < 1 || index > this.chunks.length || this.emittedIndices.has(index)) {
-        continue;
+      for (const part of inner.split(',')) {
+        const index = Number.parseInt(part.trim(), 10);
+        if (index < 1 || index > this.chunks.length || this.emittedIndices.has(index)) {
+          continue;
+        }
+
+        const chunk = this.chunks[index - 1];
+        const citation: CitationDTO = {
+          index,
+          badge: `[${index}]`,
+          chunkId: chunk.chunkId,
+          documentId: chunk.documentId,
+          documentTitle: chunk.documentTitle,
+          fileType: chunk.fileType,
+          similarity: chunk.semanticScore ?? chunk.score,
+          coordinates: chunk.coordinates,
+          excerpt: chunk.snippet || chunk.content.slice(0, 240),
+        };
+
+        this.emittedIndices.add(index);
+        this.emittedCitations.push(citation);
+        newlyEmitted.push(citation);
       }
-
-      const chunk = this.chunks[index - 1];
-      const citation: CitationDTO = {
-        index,
-        badge: `[${index}]`,
-        chunkId: chunk.chunkId,
-        documentId: chunk.documentId,
-        documentTitle: chunk.documentTitle,
-        fileType: chunk.fileType,
-        similarity: chunk.semanticScore ?? chunk.score,
-        coordinates: chunk.coordinates,
-        excerpt: chunk.snippet || chunk.content.slice(0, 240),
-      };
-
-      this.emittedIndices.add(index);
-      this.emittedCitations.push(citation);
-      newlyEmitted.push(citation);
     }
 
     return newlyEmitted;

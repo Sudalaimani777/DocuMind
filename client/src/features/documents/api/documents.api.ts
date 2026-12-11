@@ -4,6 +4,7 @@ import type {
   DocumentDTO,
   DocumentFormat,
   DocumentStatus,
+  ProcessingJobDTO,
 } from '@documind/shared';
 import { apiClient } from '../../../core/api/client';
 
@@ -89,4 +90,24 @@ export async function deleteDocument(documentId: string): Promise<string> {
 
 export async function retryProcessingJob(jobId: string): Promise<void> {
   await apiClient.post(`/jobs/${jobId}/retry`);
+}
+
+export interface PaginatedJobsResponse {
+  items: ProcessingJobDTO[];
+  pagination: {
+    totalItems: number;
+    totalPages: number;
+    currentPage: number;
+    limit: number;
+  };
+}
+
+export async function fetchProcessingJobs(
+  limit = 20
+): Promise<ProcessingJobDTO[]> {
+  const response = await apiClient.get<ApiResponse<PaginatedJobsResponse>>(
+    '/jobs',
+    { params: { limit } }
+  );
+  return response.data.data.items;
 }

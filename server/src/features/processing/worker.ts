@@ -156,7 +156,7 @@ async function defaultDownloadBuffer(url: string): Promise<Buffer> {
   return Buffer.from(arrayBuf);
 }
 
-export const EMBEDDING_WORKER_BATCH_SIZE = 16;
+export const EMBEDDING_WORKER_BATCH_SIZE = 128;
 
 /**
  * Orchestrates the full asynchronous ingestion pipeline:
@@ -221,6 +221,11 @@ export class DocumentIngestionProcessor {
       });
 
       const buffer = await this.downloadBuffer(storageUrl);
+      if (extendLock) {
+        await extendLock().catch(() => undefined);
+      }
+      await this.reportActiveStage(jobId, documentId, userId, 'EXTRACTING', 25);
+
       let extraction = await extractDocumentContent(buffer, fileType);
 
       if (extraction.isScanned && fileType === 'pdf') {
@@ -231,21 +236,11 @@ export class DocumentIngestionProcessor {
             }
             const ratio = totalPages > 0 ? page / totalPages : 1;
             const progress = Math.min(44, Math.max(15, Math.round(15 + ratio * 29)));
-            await this.repository.updateJobState(jobId, {
-              status: 'active',
-              stage: 'EXTRACTING',
-              progress,
-            });
-            this.sseService.emitProgress({
-              jobId,
-              documentId,
-              userId,
-              status: 'active',
-              stage: 'EXTRACTING',
-              progress,
-            });
+            await this.reportActiveStage(jobId, documentId, userId, 'EXTRACTING', progress);
           },
         });
+      } else {
+        await this.reportActiveStage(jobId, documentId, userId, 'EXTRACTING', 35);
       }
 
       if (extraction.segments.length === 0) {
@@ -401,6 +396,28 @@ export class DocumentIngestionProcessor {
 
       throw error;
     }
+  }
+
+  private async reportActiveStage(
+    jobId: string,
+    documentId: string,
+    userId: string,
+    stage: 'EXTRACTING' | 'CHUNKING' | 'EMBEDDING',
+    progress: number
+  ): Promise<void> {
+    await this.repository.updateJobState(jobId, {
+      status: 'active',
+      stage,
+      progress,
+    });
+    this.sseService.emitProgress({
+      jobId,
+      documentId,
+      userId,
+      status: 'active',
+      stage,
+      progress,
+    });
   }
 }
 
