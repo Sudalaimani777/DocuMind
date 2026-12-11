@@ -9,6 +9,7 @@ import {
   deleteDocument,
   fetchDocumentDetail,
   fetchDocuments,
+  fetchProcessingJobs,
   uploadDocuments,
   type ListDocumentsParams,
 } from '../api/documents.api';
@@ -127,11 +128,15 @@ interface SseProgressPayload {
 /**
  * Subscribes to /api/v1/processing/events for real-time BullMQ stage updates
  * and invalidates document queries upon completion or failure.
+ * Also runs a 3000ms fallback poll against GET /jobs while any queue item is active.
  */
 export function useProcessingEvents(): void {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const queryClient = useQueryClient();
   const applySseEvent = useDocumentUploadStore((s) => s.applySseEvent);
+  const hasActiveQueueItems = useDocumentUploadStore((s) =>
+    s.queue.some((item) => item.stage !== 'COMPLETED' && item.stage !== 'FAILED')
+  );
 
   useEffect(() => {
     if (!isAuthenticated || typeof EventSource === 'undefined') {
@@ -164,4 +169,52 @@ export function useProcessingEvents(): void {
       source.close();
     };
   }, [isAuthenticated, applySseEvent, queryClient]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !hasActiveQueueItems) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const intervalId = setInterval(async () => {
+      const prevActiveIds = new Set(
+        useDocumentUploadStore
+          .getState()
+          .queue.filter((item) => item.stage !== 'COMPLETED' && item.stage !== 'FAILED')
+          .map((item) => item.id)
+      );
+
+      if (prevActiveIds.size === 0) {
+        return;
+      }
+
+      try {
+        const jobs = await fetchProcessingJobs();
+        if (cancelled) return;
+
+        useDocumentUploadStore.getState().syncJobsFromServer(jobs);
+
+        const transitioned = useDocumentUploadStore
+          .getState()
+          .queue.some(
+            (item) =>
+              prevActiveIds.has(item.id) &&
+              (item.stage === 'COMPLETED' || item.stage === 'FAILED')
+          );
+
+        if (transitioned) {
+          void queryClient.invalidateQueries({ queryKey: documentQueryKeys.all });
+          void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+        }
+      } catch {
+        // Ignore transient polling errors; SSE or next interval will recover
+      }
+    }, 3000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+    };
+  }, [isAuthenticated, hasActiveQueueItems, queryClient]);
 }

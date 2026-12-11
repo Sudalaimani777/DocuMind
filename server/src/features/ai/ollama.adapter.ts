@@ -7,7 +7,8 @@ import {
 } from './ai.provider.js';
 
 export const OLLAMA_EMBEDDING_MODEL = 'nomic-embed-text';
-export const OLLAMA_BATCH_SIZE = 16;
+export const OLLAMA_BATCH_SIZE = 32;
+export const OLLAMA_BATCH_CONCURRENCY = 2;
 export const OLLAMA_REQUEST_TIMEOUT_MS = 45_000;
 const EMBEDDING_CONCURRENCY = 5;
 
@@ -71,60 +72,69 @@ export class OllamaAdapter implements AIProvider {
     return Promise.all(texts.map((text) => limit(() => this.generateEmbedding(text))));
   }
 
+  private async embedBatchSlice(batch: string[]): Promise<number[][]> {
+    if (this.useLegacyEndpoint) {
+      return this.embedSingleChunkFallback(batch);
+    }
+
+    try {
+      const response = await this.fetchImpl(`${this.baseUrl}/api/embed`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(this.timeoutMs),
+        body: JSON.stringify({
+          model: OLLAMA_EMBEDDING_MODEL,
+          input: batch,
+        }),
+      });
+
+      if (response.status === 404) {
+        this.useLegacyEndpoint = true;
+        return this.embedSingleChunkFallback(batch);
+      }
+
+      if (!response.ok) {
+        throw new Error(`Ollama /api/embed request failed with HTTP ${response.status}`);
+      }
+
+      const payload = (await response.json()) as { embeddings?: unknown };
+      if (!Array.isArray(payload.embeddings) || payload.embeddings.length !== batch.length) {
+        const got = Array.isArray(payload.embeddings)
+          ? payload.embeddings.length
+          : typeof payload.embeddings;
+        throw new Error(
+          `ollama batch embedding count mismatch: expected ${batch.length}, received ${got}`
+        );
+      }
+
+      return payload.embeddings.map((vector) =>
+        assertValid768Embedding(vector, this.providerName)
+      );
+    } catch (error) {
+      if (isTimeoutError(error)) {
+        throw new Error(
+          `Ollama batch embedding timed out after ${this.timeoutMs}ms (batch size ${batch.length})`
+        );
+      }
+      throw error;
+    }
+  }
+
   async generateBatchEmbeddings(texts: string[]): Promise<number[][]> {
     if (texts.length === 0) return [];
     if (this.useLegacyEndpoint) {
       return this.embedSingleChunkFallback(texts);
     }
 
-    const results: number[][] = [];
+    const slices: string[][] = [];
     for (let offset = 0; offset < texts.length; offset += OLLAMA_BATCH_SIZE) {
-      const batch = texts.slice(offset, offset + OLLAMA_BATCH_SIZE);
-      try {
-        const response = await this.fetchImpl(`${this.baseUrl}/api/embed`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(this.timeoutMs),
-          body: JSON.stringify({
-            model: OLLAMA_EMBEDDING_MODEL,
-            input: batch,
-          }),
-        });
-
-        if (response.status === 404) {
-          this.useLegacyEndpoint = true;
-          const remaining = await this.embedSingleChunkFallback(texts.slice(offset));
-          results.push(...remaining);
-          return results;
-        }
-
-        if (!response.ok) {
-          throw new Error(`Ollama /api/embed request failed with HTTP ${response.status}`);
-        }
-
-        const payload = (await response.json()) as { embeddings?: unknown };
-        if (!Array.isArray(payload.embeddings) || payload.embeddings.length !== batch.length) {
-          const got = Array.isArray(payload.embeddings)
-            ? payload.embeddings.length
-            : typeof payload.embeddings;
-          throw new Error(
-            `ollama batch embedding count mismatch: expected ${batch.length}, received ${got}`
-          );
-        }
-
-        for (const vector of payload.embeddings) {
-          results.push(assertValid768Embedding(vector, this.providerName));
-        }
-      } catch (error) {
-        if (isTimeoutError(error)) {
-          throw new Error(
-            `Ollama batch embedding timed out after ${this.timeoutMs}ms (batch size ${batch.length})`
-          );
-        }
-        throw error;
-      }
+      slices.push(texts.slice(offset, offset + OLLAMA_BATCH_SIZE));
     }
 
-    return results;
+    const limit = pLimit(OLLAMA_BATCH_CONCURRENCY);
+    const sliceResults = await Promise.all(
+      slices.map((slice) => limit(() => this.embedBatchSlice(slice)))
+    );
+    return sliceResults.flat();
   }
 }

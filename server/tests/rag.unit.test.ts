@@ -216,4 +216,17 @@ describe('CitationTracker', () => {
     expect(emitted[0].index).toBe(1);
     expect(tracker.getEmittedCitations()).toHaveLength(1);
   });
+
+  it('tracks grouped comma-separated citations like [1, 2] across streamed deltas', () => {
+    const chunks = [
+      makeChunk({ chunkId: 'c1', documentTitle: 'Doc One' }),
+      makeChunk({ chunkId: 'c2', documentTitle: 'Doc Two' }),
+    ];
+    const tracker = new CitationTracker(chunks);
+
+    expect(tracker.processDelta('See [1, ')).toEqual([]);
+    const emitted = tracker.processDelta('2] for details.');
+    expect(emitted.map((c) => c.index)).toEqual([1, 2]);
+    expect(tracker.getEmittedCitations().map((c) => c.badge)).toEqual(['[1]', '[2]']);
+  });
 });

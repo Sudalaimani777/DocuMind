@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -276,6 +276,72 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
 
     expect(await screen.findByText('Kokakola.pdf')).toBeInTheDocument();
     expect(screen.getByText('Indexing for search (78%)')).toBeInTheDocument();
+  });
+
+  it('caps UPLOADING stage at 10% so MercuryUpload does not hit 100% or Done before COMPLETED', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          items: [],
+          pagination: { totalItems: 0, totalPages: 1, currentPage: 1, limit: 20 },
+        },
+        timestamp: '2026-11-25T00:00:00.000Z',
+      },
+    });
+
+    useDocumentUploadStore.setState({
+      queue: [
+        {
+          id: 'q-uploading',
+          filename: 'Uploading_Report.pdf',
+          fileSize: 2 * 1024 * 1024,
+          stage: 'UPLOADING',
+          progress: 100,
+        },
+      ],
+    });
+
+    renderLibrary();
+
+    expect(await screen.findByText('Uploading_Report.pdf')).toBeInTheDocument();
+    expect(screen.getByText('Uploading file (10%)')).toBeInTheDocument();
+    expect(screen.queryByText(/100%/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ready to search & chat/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Finalizing document/i)).not.toBeInTheDocument();
+
+    act(() => {
+      useDocumentUploadStore.setState({
+        queue: [
+          {
+            id: 'q-uploading',
+            filename: 'Uploading_Report.pdf',
+            fileSize: 2 * 1024 * 1024,
+            stage: 'QUEUED',
+            progress: 0,
+          },
+        ],
+      });
+    });
+
+    expect(await screen.findByText('Waiting in queue (10%)')).toBeInTheDocument();
+    expect(screen.queryByText(/Ready to search & chat/i)).not.toBeInTheDocument();
+
+    act(() => {
+      useDocumentUploadStore.setState({
+        queue: [
+          {
+            id: 'q-uploading',
+            filename: 'Uploading_Report.pdf',
+            fileSize: 2 * 1024 * 1024,
+            stage: 'COMPLETED',
+            progress: 100,
+          },
+        ],
+      });
+    });
+
+    expect(await screen.findByText('Ready (100%)')).toBeInTheDocument();
   });
 
   it('renders FormatBadge pills for md, txt, and csv with format-specific styling', () => {
