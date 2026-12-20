@@ -4,6 +4,7 @@ import { Drawer } from '../../../components/layout/Drawer';
 import { formatCoordinates } from '../../../core/lib/formatCoordinates';
 import { FormatBadge } from '../../documents/components/FormatBadge';
 import { useDocumentViewerStore } from '../../documents/stores/useDocumentViewerStore';
+import { BookmarkToggleButton } from '../../bookmarks/components/BookmarkToggleButton';
 
 interface SourceChunkDrawerProps {
   result: SearchResultItemDTO | null;
@@ -105,6 +106,8 @@ export function SourceChunkDrawer({ result, onClose }: SourceChunkDrawerProps) {
                 <Eye className="w-4 h-4" aria-hidden="true" />
                 <span>Open in Viewer</span>
               </button>
+
+              <BookmarkToggleButton chunkId={result.chunkId} />
 
               <a
                 href={result.storageUrl}

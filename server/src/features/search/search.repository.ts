@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
-import type { CoordinatesDTO, DocumentFormat } from '@documind/shared';
+import type { CoordinatesDTO, DocumentFormat, DocumentGenre } from '@documind/shared';
 import { db } from '../../core/db/index.js';
 import { documentChunks, documents } from '../../core/db/schema.js';
 import { combineSearchConditions, type SearchFilters } from './filter.builder.js';
@@ -10,6 +10,7 @@ export interface RawSearchRow {
   documentTitle: string;
   originalFilename: string;
   fileType: DocumentFormat;
+  genre?: DocumentGenre;
   storageUrl: string;
   chunkIndex: number;
   content: string;
@@ -63,6 +64,7 @@ export class DrizzleSearchRepository implements ISearchRepository {
         documentTitle: documents.title,
         originalFilename: documents.originalFilename,
         fileType: documents.fileType,
+        genre: documents.genre,
         storageUrl: documents.storageUrl,
         chunkIndex: documentChunks.chunkIndex,
         content: documentChunks.content,
@@ -79,6 +81,7 @@ export class DrizzleSearchRepository implements ISearchRepository {
     return rows.map((row) => ({
       ...row,
       fileType: row.fileType as DocumentFormat,
+      genre: row.genre as DocumentGenre,
       score: Number(row.score),
     }));
   }
@@ -107,6 +110,7 @@ export class DrizzleSearchRepository implements ISearchRepository {
         documentTitle: documents.title,
         originalFilename: documents.originalFilename,
         fileType: documents.fileType,
+        genre: documents.genre,
         storageUrl: documents.storageUrl,
         chunkIndex: documentChunks.chunkIndex,
         content: documentChunks.content,
@@ -122,6 +126,7 @@ export class DrizzleSearchRepository implements ISearchRepository {
     return rows.map((row) => ({
       ...row,
       fileType: row.fileType as DocumentFormat,
+      genre: row.genre as DocumentGenre,
       score: Number(row.score),
     }));
   }

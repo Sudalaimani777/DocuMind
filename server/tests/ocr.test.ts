@@ -78,4 +78,64 @@ describe('Scanned PDF OCR Extractor', () => {
       totalCharacters: 0,
     });
   });
+
+  it('defaults language to eng, forwards custom language, and records ocrLanguage in metadata', async () => {
+    const defaultSpy = vi.fn(async (_buf: Buffer, opts: { maxPages: number; language: string }) => ({
+      totalDocPages: 1,
+      pageTexts: [{ pageNumber: 1, text: 'Hello world' }],
+    }));
+
+    const defaultResult = await extractScannedPdf(Buffer.from('%PDF-1.4 default'), {
+      rasterizeAndRecognize: defaultSpy,
+    });
+
+    expect(defaultSpy).toHaveBeenCalledWith(
+      expect.any(Buffer),
+      expect.objectContaining({ language: 'eng', maxPages: MAX_OCR_PAGES })
+    );
+    expect(defaultResult.metadata).toMatchObject({ ocrLanguage: 'eng' });
+
+    const tamilSpy = vi.fn(async (_buf: Buffer, opts: { maxPages: number; language: string }) => ({
+      totalDocPages: 1,
+      pageTexts: [{ pageNumber: 1, text: 'Vanakkam' }],
+    }));
+
+    const tamilResult = await extractScannedPdf(Buffer.from('%PDF-1.4 tamil'), {
+      language: 'tam',
+      rasterizeAndRecognize: tamilSpy,
+    });
+
+    expect(tamilSpy).toHaveBeenCalledWith(
+      expect.any(Buffer),
+      expect.objectContaining({ language: 'tam', maxPages: MAX_OCR_PAGES })
+    );
+    expect(tamilResult.metadata).toMatchObject({ ocrLanguage: 'tam' });
+  });
+
+  it('clamps maxPages to the 1..100 range', async () => {
+    const lowSpy = vi.fn(async (_buf: Buffer, opts: { maxPages: number }) => ({
+      totalDocPages: 5,
+      pageTexts: [],
+    }));
+    await extractScannedPdf(Buffer.from('%PDF-1.4 low'), {
+      maxPages: 0,
+      rasterizeAndRecognize: lowSpy,
+    });
+    expect(lowSpy).toHaveBeenCalledWith(expect.any(Buffer), expect.objectContaining({ maxPages: 1 }));
+
+    const highSpy = vi.fn(async (_buf: Buffer, opts: { maxPages: number }) => ({
+      totalDocPages: 150,
+      pageTexts: [],
+    }));
+    const highResult = await extractScannedPdf(Buffer.from('%PDF-1.4 high'), {
+      maxPages: 250,
+      rasterizeAndRecognize: highSpy,
+    });
+    expect(highSpy).toHaveBeenCalledWith(expect.any(Buffer), expect.objectContaining({ maxPages: 100 }));
+    expect(highResult.metadata).toMatchObject({
+      pageCount: 150,
+      ocrPagesProcessed: 100,
+      ocrTruncated: true,
+    });
+  });
 });

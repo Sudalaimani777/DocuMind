@@ -64,6 +64,7 @@ export function ChatView() {
   const streamingCitations = useChatStore((s) => s.streamingCitations);
   const activeCitation = useChatStore((s) => s.activeCitation);
   const streamError = useChatStore((s) => s.streamError);
+  const suggestionsByMessageId = useChatStore((s) => s.suggestionsByMessageId);
 
   const setActiveSessionId = useChatStore((s) => s.setActiveSessionId);
   const setMessages = useChatStore((s) => s.setMessages);
@@ -74,6 +75,7 @@ export function ChatView() {
   const failStream = useChatStore((s) => s.failStream);
   const setActiveCitation = useChatStore((s) => s.setActiveCitation);
   const setMessageFeedback = useChatStore((s) => s.setMessageFeedback);
+  const setSuggestions = useChatStore((s) => s.setSuggestions);
   const resetForScope = useChatStore((s) => s.resetForScope);
 
   const documentsQuery = useDocumentsQuery({ page: 1, limit: 100 });
@@ -161,6 +163,15 @@ export function ChatView() {
 
     return result;
   }, [messages, isStreaming, streamingContent, streamingCitations]);
+
+  const latestAssistantTurnIndex = useMemo(() => {
+    for (let i = turns.length - 1; i >= 0; i -= 1) {
+      if (turns[i].assistantMessageId && !turns[i].isStreaming) {
+        return i;
+      }
+    }
+    return -1;
+  }, [turns]);
 
   const handleSelectGlobal = () => {
     setScopeMode('global');
@@ -267,6 +278,11 @@ export function ChatView() {
               addCitation(citation);
             }
           },
+          onSuggestions: (payload) => {
+            if (!controller.signal.aborted) {
+              setSuggestions(payload.messageId, payload.suggestions);
+            }
+          },
           onError: (message) => {
             if (!controller.signal.aborted) {
               failStream(message);
@@ -359,8 +375,14 @@ export function ChatView() {
                 timestampLabel={turn.timestampLabel}
                 isStreaming={turn.isStreaming}
                 isFirst={idx === 0}
+                suggestions={
+                  idx === latestAssistantTurnIndex && turn.assistantMessageId
+                    ? suggestionsByMessageId[turn.assistantMessageId]
+                    : undefined
+                }
                 onSelectCitation={setActiveCitation}
                 onFeedback={(messageId, nextFeedback) => void handleFeedback(messageId, nextFeedback)}
+                onSelectSuggestion={(question) => void handleSubmit(question)}
               />
             ))
           )}

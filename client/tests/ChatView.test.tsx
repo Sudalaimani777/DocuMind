@@ -84,6 +84,7 @@ describe('ChatView (Stitch Editorial RAG Assistant & Source Verification)', () =
       streamingCitations: [],
       activeCitation: null,
       streamError: null,
+      suggestionsByMessageId: {},
     });
 
     vi.spyOn(documentsApi, 'fetchDocuments').mockResolvedValue({
@@ -526,5 +527,139 @@ describe('ChatView (Stitch Editorial RAG Assistant & Source Verification)', () =
       expect(downButton).toHaveAttribute('aria-pressed', 'false');
       expect(toastErrorSpy).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('dispatches suggestions SSE events into store, renders clickable chips on the latest assistant turn, and submits clicked chip via streamRagChat', async () => {
+    const user = userEvent.setup();
+    const suggestions = [
+      'How did Q3 margin compare to Q2?',
+      'What drove operating expense growth?',
+      'Summarize the Q4 guidance.',
+    ];
+
+    const encoder = new TextEncoder();
+    const ssePayload = [
+      'event: token\ndata: {"token":"Revenue grew 24%."}\n\n',
+      'event: done\ndata: {"sessionId":"sess-sug-1","messageId":"msg-sug-1"}\n\n',
+      `event: suggestions\ndata: ${JSON.stringify({ messageId: 'msg-sug-1', suggestions })}\n\n`,
+    ].join('');
+
+    let callCount = 0;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      callCount += 1;
+      const bodyText =
+        callCount === 1
+          ? ssePayload
+          : [
+              'event: token\ndata: {"token":"Margin expanded by 120 bps."}\n\n',
+              'event: done\ndata: {"sessionId":"sess-sug-1","messageId":"msg-sug-2"}\n\n',
+            ].join('');
+
+      let sent = false;
+      const reader = {
+        read: vi.fn(async () => {
+          if (!sent) {
+            sent = true;
+            return { value: encoder.encode(bodyText), done: false as const };
+          }
+          return { value: undefined, done: true as const };
+        }),
+        releaseLock: vi.fn(),
+      };
+
+      return {
+        ok: true,
+        status: 200,
+        body: { getReader: () => reader },
+      } as unknown as Response;
+    });
+
+    renderChatView('/chat');
+
+    const input = await screen.findByPlaceholderText(
+      /Ask a question about your documents/i
+    );
+    await user.type(input, 'Summarize Q3 performance{Enter}');
+
+    expect(await screen.findByText('Suggested follow-ups')).toBeInTheDocument();
+
+    const firstChip = screen.getByRole('button', {
+      name: 'How did Q3 margin compare to Q2?',
+    });
+    expect(firstChip).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'What drove operating expense growth?' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Summarize the Q4 guidance.' })
+    ).toBeInTheDocument();
+
+    expect(useChatStore.getState().suggestionsByMessageId['msg-sug-1']).toEqual(
+      suggestions
+    );
+
+    await user.click(firstChip);
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    const secondRequestBody = JSON.parse(
+      (fetchSpy.mock.calls[1][1] as RequestInit).body as string
+    ) as { query: string; sessionId?: string };
+    expect(secondRequestBody.query).toBe('How did Q3 margin compare to Q2?');
+    expect(secondRequestBody.sessionId).toBe('sess-sug-1');
+    expect(
+      await screen.findByText('Margin expanded by 120 bps.')
+    ).toBeInTheDocument();
+  });
+
+  it('triggers a new streamRagChat call when clicking a follow-up chip and clears suggestions on resetForScope', async () => {
+    const user = userEvent.setup();
+    const suggestions = ['What are the termination clauses?', 'Who signs renewals?'];
+
+    const streamSpy = vi
+      .spyOn(chatApi, 'streamRagChat')
+      .mockImplementationOnce(async (_payload, handlers) => {
+        handlers.onToken('The agreement lasts 24 months.');
+        handlers.onDone({ sessionId: 'sess-chip-1', messageId: 'msg-chip-1' });
+        handlers.onSuggestions?.({ messageId: 'msg-chip-1', suggestions });
+      })
+      .mockImplementationOnce(async (_payload, handlers) => {
+        handlers.onToken('Either party may terminate with 30 days notice.');
+        handlers.onDone({ sessionId: 'sess-chip-1', messageId: 'msg-chip-2' });
+      });
+
+    renderChatView('/chat');
+
+    const input = await screen.findByPlaceholderText(
+      /Ask a question about your documents/i
+    );
+    await user.type(input, 'What is the term length?{Enter}');
+
+    const chip = await screen.findByRole('button', {
+      name: 'What are the termination clauses?',
+    });
+    await user.click(chip);
+
+    await waitFor(() => {
+      expect(streamSpy).toHaveBeenCalledTimes(2);
+    });
+
+    expect(streamSpy).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        query: 'What are the termination clauses?',
+        sessionId: 'sess-chip-1',
+      }),
+      expect.any(Object),
+      expect.any(AbortSignal)
+    );
+
+    // Suggestions should only remain on the latest assistant turn
+    expect(screen.queryByText('Suggested follow-ups')).not.toBeInTheDocument();
+
+    useChatStore.getState().resetForScope(null);
+    expect(useChatStore.getState().suggestionsByMessageId).toEqual({});
   });
 });

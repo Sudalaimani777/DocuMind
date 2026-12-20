@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { DocumentFormat, SearchMode } from '@documind/shared';
+import type { DocumentFormat, DocumentGenre, SearchMode } from '@documind/shared';
 import { useSearchStore } from '../store/searchStore';
 
 const VALID_MODES = new Set<SearchMode>(['hybrid', 'semantic', 'keyword']);
 const VALID_FORMATS = new Set<DocumentFormat>(['pdf', 'docx', 'xlsx', 'pptx', 'md', 'txt', 'csv']);
+const VALID_GENRES = new Set<DocumentGenre>([
+  'Technology',
+  'Science',
+  'Finance',
+  'Legal',
+  'Operations',
+  'General',
+]);
 const SEARCH_DEBOUNCE_MS = 300;
 
 function parseMode(value: string | null): SearchMode {
@@ -21,8 +29,23 @@ function parseFormat(value: string | null): DocumentFormat | undefined {
   return undefined;
 }
 
+function parseGenre(value: string | null): DocumentGenre | undefined {
+  if (value && VALID_GENRES.has(value as DocumentGenre)) {
+    return value as DocumentGenre;
+  }
+  return undefined;
+}
+
+function parseTagIds(value: string | null): string[] {
+  if (!value) return [];
+  return value
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
+
 /**
- * Synchronizes URL search parameters (?q=&mode=&format=&startDate=&endDate=&documentId=)
+ * Synchronizes URL search parameters (?q=&mode=&format=&genre=&tagIds=&startDate=&endDate=&documentId=)
  * with useSearchStore using a 300ms input debounce.
  */
 export function useSearchSync(): { debouncedQuery: string } {
@@ -30,6 +53,8 @@ export function useSearchSync(): { debouncedQuery: string } {
   const query = useSearchStore((s) => s.query);
   const mode = useSearchStore((s) => s.mode);
   const format = useSearchStore((s) => s.format);
+  const genre = useSearchStore((s) => s.genre);
+  const tagIds = useSearchStore((s) => s.tagIds);
   const startDate = useSearchStore((s) => s.startDate);
   const endDate = useSearchStore((s) => s.endDate);
   const documentId = useSearchStore((s) => s.documentId);
@@ -52,6 +77,8 @@ export function useSearchSync(): { debouncedQuery: string } {
     const urlQ = searchParams.get('q') ?? '';
     const urlMode = parseMode(searchParams.get('mode'));
     const urlFormat = parseFormat(searchParams.get('format'));
+    const urlGenre = parseGenre(searchParams.get('genre'));
+    const urlTagIds = parseTagIds(searchParams.get('tagIds'));
     const urlStart = searchParams.get('startDate') ?? '';
     const urlEnd = searchParams.get('endDate') ?? '';
     const urlDocId = searchParams.get('documentId') ?? undefined;
@@ -60,6 +87,8 @@ export function useSearchSync(): { debouncedQuery: string } {
       query: urlQ,
       mode: urlMode,
       format: urlFormat,
+      genre: urlGenre,
+      tagIds: urlTagIds,
       startDate: urlStart,
       endDate: urlEnd,
       documentId: urlDocId,
@@ -82,6 +111,8 @@ export function useSearchSync(): { debouncedQuery: string } {
     if (trimmed) next.set('q', trimmed);
     if (mode !== 'hybrid') next.set('mode', mode);
     if (format) next.set('format', format);
+    if (genre) next.set('genre', genre);
+    if (tagIds.length > 0) next.set('tagIds', tagIds.join(','));
     if (startDate) next.set('startDate', startDate);
     if (endDate) next.set('endDate', endDate);
     if (documentId) next.set('documentId', documentId);
@@ -95,6 +126,8 @@ export function useSearchSync(): { debouncedQuery: string } {
     debouncedQuery,
     mode,
     format,
+    genre,
+    tagIds,
     startDate,
     endDate,
     documentId,

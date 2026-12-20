@@ -1,6 +1,12 @@
 import path from 'node:path';
-import type { DocumentChunkDTO, DocumentDTO } from '@documind/shared';
-import { AppError, NotFoundError } from '../../core/errors/AppError.js';
+import type {
+  DocumentChunkDTO,
+  DocumentDTO,
+  ReprocessDocumentInput,
+  TagDTO,
+  UpdateDocumentInput,
+} from '@documind/shared';
+import { AppError, BadRequestError, NotFoundError } from '../../core/errors/AppError.js';
 import type { ValidatedUploadFile } from '../../core/middleware/validateMagicBytes.js';
 import type { DocumentProcessingQueue } from '../processing/queue.js';
 import type { SseService } from '../processing/sse.service.js';
@@ -194,6 +200,30 @@ export class DocumentService {
     };
   }
 
+  async updateDocument(
+    documentId: string,
+    userId: string,
+    input: UpdateDocumentInput
+  ): Promise<DocumentDTO> {
+    const updated = await this.documentRepository.updateByIdForUser(documentId, userId, input);
+    if (!updated) {
+      throw new NotFoundError('Document not found.');
+    }
+    return updated;
+  }
+
+  async assignDocumentTags(
+    documentId: string,
+    userId: string,
+    tagIds: string[]
+  ): Promise<{ documentId: string; tags: TagDTO[] }> {
+    const tags = await this.documentRepository.replaceTagsForUser(documentId, userId, tagIds);
+    if (tags === null) {
+      throw new NotFoundError('Document not found.');
+    }
+    return { documentId, tags };
+  }
+
   async deleteDocument(
     documentId: string,
     userId: string
@@ -207,5 +237,61 @@ export class DocumentService {
     await this.documentRepository.deleteByIdForUser(documentId, userId);
 
     return { deletedId: documentId };
+  }
+
+  async reprocessDocument(
+    documentId: string,
+    userId: string,
+    input: ReprocessDocumentInput
+  ): Promise<{
+    jobId: string;
+    documentId: string;
+    status: string;
+    originalFilename: string;
+    fileType: string;
+    fileSize: number;
+  }> {
+    const found = await this.documentRepository.findByIdForUser(documentId, userId);
+    if (!found) {
+      throw new NotFoundError('Document not found.');
+    }
+
+    if (found.document.fileType !== 'pdf') {
+      throw new BadRequestError('Re-run OCR is only supported for PDF documents.');
+    }
+
+    const reset = await this.documentRepository.resetOrCreateJobForReprocess(documentId, userId);
+    if (!reset) {
+      throw new NotFoundError('Document not found.');
+    }
+
+    await this.processingQueue.enqueueDocumentJob({
+      jobId: reset.jobId,
+      documentId: reset.document.id,
+      userId,
+      fileType: 'pdf',
+      storageUrl: reset.document.storageUrl,
+      ...(input.ocrLanguage ? { ocrLanguage: input.ocrLanguage } : {}),
+      ...(input.maxPages ? { maxPages: input.maxPages } : {}),
+      forceOcr: input.forceOcr ?? true,
+    });
+
+    this.sseService.emitProgress({
+      jobId: reset.jobId,
+      documentId: reset.document.id,
+      userId,
+      status: 'queued',
+      stage: 'QUEUED',
+      progress: 0,
+    });
+
+    return {
+      jobId: reset.jobId,
+      documentId: reset.document.id,
+      status: reset.document.status,
+      originalFilename: reset.document.originalFilename,
+      fileType: reset.document.fileType,
+      fileSize: reset.document.fileSize,
+    };
   }
 }

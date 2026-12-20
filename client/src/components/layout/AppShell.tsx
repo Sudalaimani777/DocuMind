@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Activity,
   FolderOpen,
   History,
   Layers,
@@ -28,6 +29,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/library', label: 'Documents', icon: FolderOpen },
+  { to: '/jobs', label: 'Processing Jobs', icon: Activity },
   { to: '/search', label: 'Search', icon: Search },
   { to: '/chat', label: 'AI Chat', icon: MessageSquareText },
   { to: '/history', label: 'Chat History', icon: History },
@@ -36,6 +38,7 @@ const NAV_ITEMS: NavItem[] = [
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'Dashboard',
   '/library': 'Documents',
+  '/jobs': 'Processing Jobs',
   '/search': 'Search',
   '/chat': 'AI Chat',
   '/history': 'Chat History',

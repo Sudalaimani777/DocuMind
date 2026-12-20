@@ -14,6 +14,8 @@ export function useSearchQuery(params: SearchRequestParams) {
         q: trimmedQuery,
         mode: params.mode,
         format: params.format ?? null,
+        genre: params.genre ?? null,
+        tagIds: params.tagIds && params.tagIds.length > 0 ? [...params.tagIds].sort().join(',') : null,
         startDate: params.startDate ?? null,
         endDate: params.endDate ?? null,
         documentId: params.documentId ?? null,

@@ -143,4 +143,58 @@ describe('Search API (/api/v1/search)', () => {
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('AI_PROVIDER_UNAVAILABLE');
   });
+
+  it('forwards genre and comma-separated tagIds on GET /api/v1/search', async () => {
+    const tag1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const tag2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const sample = createSampleResponse();
+    const mockSearchService = {
+      search: vi.fn().mockResolvedValue(sample),
+    } as unknown as SearchService;
+    const app = createApp({ searchService: mockSearchService });
+
+    const res = await request(app)
+      .get(`/api/v1/search?q=revenue&genre=Finance&tagIds=${tag1},${tag2}`)
+      .set('Cookie', authCookieFor('user-42'));
+
+    expect(res.status).toBe(200);
+    expect(mockSearchService.search).toHaveBeenCalledWith(
+      'user-42',
+      expect.objectContaining({
+        q: 'revenue',
+        genre: 'Finance',
+        tagIds: [tag1, tag2],
+      })
+    );
+  });
+
+  it('forwards genre and tagIds array on POST /api/v1/search and rejects invalid values', async () => {
+    const tag1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const sample = createSampleResponse();
+    const mockSearchService = {
+      search: vi.fn().mockResolvedValue(sample),
+    } as unknown as SearchService;
+    const app = createApp({ searchService: mockSearchService });
+
+    const res = await request(app)
+      .post('/api/v1/search')
+      .set('Cookie', authCookieFor('user-7'))
+      .send({ q: 'audit', genre: 'Legal', tagIds: [tag1] });
+
+    expect(res.status).toBe(200);
+    expect(mockSearchService.search).toHaveBeenCalledWith(
+      'user-7',
+      expect.objectContaining({
+        q: 'audit',
+        genre: 'Legal',
+        tagIds: [tag1],
+      })
+    );
+
+    const invalidRes = await request(app)
+      .get('/api/v1/search?q=revenue&genre=UnknownGenre')
+      .set('Cookie', authCookieFor('user-7'));
+    expect(invalidRes.status).toBe(400);
+    expect(invalidRes.body.error.code).toBe('VALIDATION_ERROR');
+  });
 });

@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
-import type { DocumentFormat, DocumentStatus } from '@documind/shared';
+import type { DocumentDTO, DocumentFormat, DocumentGenre, DocumentStatus } from '@documind/shared';
 import { ChunkInspectorDrawer } from '../components/ChunkInspectorDrawer';
 import { DeleteDocumentDialog } from '../components/DeleteDocumentDialog';
+import { DocumentMetadataDrawer } from '../components/DocumentMetadataDrawer';
 import { DocumentTable } from '../components/DocumentTable';
 import { UploadDropzone } from '../components/UploadDropzone';
 import {
   useDocumentsQuery,
+  useTagsQuery,
   useUploadDocumentsMutation,
 } from '../hooks/useDocuments';
 import { useDocumentUploadStore } from '../stores/useDocumentUploadStore';
@@ -21,15 +23,22 @@ export function LibraryView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [fileTypeFilter, setFileTypeFilter] = useState<DocumentFormat | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<DocumentStatus | 'all'>('all');
+  const [genreFilter, setGenreFilter] = useState<DocumentGenre | 'all'>('all');
+  const [tagFilter, setTagFilter] = useState<string | 'all'>('all');
+  const [editingDoc, setEditingDoc] = useState<DocumentDTO | null>(null);
 
   const openInspector = useDocumentUploadStore((s) => s.openInspector);
   const openDeleteDialog = useDocumentUploadStore((s) => s.openDeleteDialog);
+
+  const tagsQuery = useTagsQuery();
 
   const documentsQuery = useDocumentsQuery({
     page,
     limit: DEFAULT_PAGE_LIMIT,
     ...(fileTypeFilter !== 'all' ? { fileType: fileTypeFilter } : {}),
     ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+    ...(genreFilter !== 'all' ? { genre: genreFilter } : {}),
+    ...(tagFilter !== 'all' ? { tagId: tagFilter } : {}),
   });
 
   const uploadMutation = useUploadDocumentsMutation();
@@ -49,6 +58,8 @@ export function LibraryView() {
     setSearchQuery('');
     setFileTypeFilter('all');
     setStatusFilter('all');
+    setGenreFilter('all');
+    setTagFilter('all');
     setPage(1);
   };
 
@@ -96,6 +107,9 @@ export function LibraryView() {
         searchQuery={searchQuery}
         fileTypeFilter={fileTypeFilter}
         statusFilter={statusFilter}
+        genreFilter={genreFilter}
+        tagFilter={tagFilter}
+        availableTags={tagsQuery.data ?? []}
         onSearchChange={setSearchQuery}
         onFileTypeChange={(value) => {
           setFileTypeFilter(value);
@@ -105,13 +119,23 @@ export function LibraryView() {
           setStatusFilter(value);
           setPage(1);
         }}
+        onGenreChange={(value) => {
+          setGenreFilter(value);
+          setPage(1);
+        }}
+        onTagChange={(value) => {
+          setTagFilter(value);
+          setPage(1);
+        }}
         onPageChange={setPage}
         onClearFilters={handleClearFilters}
         onInspect={openInspector}
+        onEdit={setEditingDoc}
         onDelete={openDeleteDialog}
         onUploadClick={() => fileInputRef.current?.click()}
       />
 
+      <DocumentMetadataDrawer document={editingDoc} onClose={() => setEditingDoc(null)} />
       <ChunkInspectorDrawer />
       <DeleteDocumentDialog />
     </>

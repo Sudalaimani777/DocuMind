@@ -1,5 +1,5 @@
 import { Queue } from 'bullmq';
-import type { DocumentFormat } from '@documind/shared';
+import type { DocumentFormat, OcrLanguage } from '@documind/shared';
 import { unifiedConfig } from '../../core/config/unifiedConfig.js';
 import { buildRedisOptions } from '../../core/redis/index.js';
 
@@ -11,6 +11,9 @@ export interface DocumentProcessingJobData {
   userId: string;
   fileType: DocumentFormat;
   storageUrl: string;
+  ocrLanguage?: OcrLanguage;
+  maxPages?: number;
+  forceOcr?: boolean;
 }
 
 export interface BullQueueLike {

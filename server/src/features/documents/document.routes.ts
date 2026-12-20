@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { documentUploadQuerySchema, uuidParamSchema } from '@documind/shared';
+import {
+  assignDocumentTagsSchema,
+  documentUploadQuerySchema,
+  reprocessDocumentSchema,
+  updateDocumentSchema,
+  uuidParamSchema,
+} from '@documind/shared';
 import { asyncErrorWrapper } from '../../core/middleware/asyncErrorWrapper.js';
 import { generalLimiter, uploadLimiter } from '../../core/middleware/rateLimiter.js';
 import { requireAuth } from '../../core/middleware/requireAuth.js';
@@ -47,6 +53,30 @@ export function createDocumentsRouter(documentController: DocumentController): R
     generalLimiter,
     validate({ params: uuidParamSchema }),
     asyncErrorWrapper((req, res, next) => documentController.getById(req, res, next))
+  );
+
+  router.patch(
+    '/:id',
+    requireAuth,
+    generalLimiter,
+    validate({ params: uuidParamSchema, body: updateDocumentSchema }),
+    asyncErrorWrapper((req, res, next) => documentController.update(req, res, next))
+  );
+
+  router.put(
+    '/:id/tags',
+    requireAuth,
+    generalLimiter,
+    validate({ params: uuidParamSchema, body: assignDocumentTagsSchema }),
+    asyncErrorWrapper((req, res, next) => documentController.assignTags(req, res, next))
+  );
+
+  router.post(
+    '/:id/reprocess',
+    requireAuth,
+    generalLimiter,
+    validate({ params: uuidParamSchema, body: reprocessDocumentSchema }),
+    asyncErrorWrapper((req, res, next) => documentController.reprocess(req, res, next))
   );
 
   router.delete(

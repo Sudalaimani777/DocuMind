@@ -3,6 +3,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import type {
   ConnectionTestResultDTO,
   DiagnosticProviderType,
+  OcrLanguage,
   UpdateSettingsInput,
   WorkspaceSettingsDTO,
 } from '@documind/shared';
@@ -11,6 +12,7 @@ import { DrizzleSettingsRepository, type ISettingsRepository } from './settings.
 
 const DEFAULT_CHUNK_SIZE = 600;
 const DEFAULT_CHUNK_OVERLAP = 100;
+const DEFAULT_OCR_LANGUAGE: OcrLanguage = 'eng';
 const PROBE_TIMEOUT_MS = 5000;
 
 export interface ConnectionProbeAdapters {
@@ -101,6 +103,7 @@ export class SettingsService {
         activeAiProvider: unifiedConfig.ai.defaultProvider,
         chunkSize: DEFAULT_CHUNK_SIZE,
         chunkOverlap: DEFAULT_CHUNK_OVERLAP,
+        ocrLanguage: DEFAULT_OCR_LANGUAGE,
         updatedAt: new Date(0).toISOString(),
       };
     }
@@ -110,6 +113,7 @@ export class SettingsService {
       activeAiProvider: stored.activeAiProvider,
       chunkSize: stored.chunkSize,
       chunkOverlap: stored.chunkOverlap,
+      ocrLanguage: stored.ocrLanguage,
       updatedAt: stored.updatedAt.toISOString(),
     };
   }
@@ -121,6 +125,7 @@ export class SettingsService {
       activeAiProvider: updated.activeAiProvider,
       chunkSize: updated.chunkSize,
       chunkOverlap: updated.chunkOverlap,
+      ocrLanguage: updated.ocrLanguage,
       updatedAt: updated.updatedAt.toISOString(),
     };
   }

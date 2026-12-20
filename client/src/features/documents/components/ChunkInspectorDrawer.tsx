@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
-import { Eye, Loader2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Eye, Info, Loader2, ScanText, X } from 'lucide-react';
+import type { DocumentDTO } from '@documind/shared';
 import { useDocumentDetailQuery } from '../hooks/useDocuments';
 import { useDocumentUploadStore } from '../stores/useDocumentUploadStore';
 import { useDocumentViewerStore } from '../stores/useDocumentViewerStore';
 import { FormatBadge } from './FormatBadge';
+import { RerunOcrModal } from './RerunOcrModal';
 import { formatCoordinates, formatFileSize } from '../utils/formatters';
 
 /**
@@ -14,9 +16,14 @@ export function ChunkInspectorDrawer() {
   const closeInspector = useDocumentUploadStore((s) => s.closeInspector);
   const openViewer = useDocumentViewerStore((s) => s.openViewer);
   const { data, isLoading, isError } = useDocumentDetailQuery(inspectedDocumentId);
+  const [rerunOcrDoc, setRerunOcrDoc] = useState<DocumentDTO | null>(null);
 
   useEffect(() => {
-    if (!inspectedDocumentId) return;
+    setRerunOcrDoc(null);
+  }, [inspectedDocumentId]);
+
+  useEffect(() => {
+    if (!inspectedDocumentId || rerunOcrDoc) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         closeInspector();
@@ -24,13 +31,17 @@ export function ChunkInspectorDrawer() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [inspectedDocumentId, closeInspector]);
+  }, [inspectedDocumentId, rerunOcrDoc, closeInspector]);
 
   if (!inspectedDocumentId) {
     return null;
   }
 
+  const isScanned = data?.document.metadata?.isScanned === true;
+  const ocrTruncated = data?.document.metadata?.ocrTruncated === true;
+
   return (
+    <>
     <div
       className="fixed inset-0 z-50 flex justify-end bg-pitch/20"
       role="dialog"
@@ -40,27 +51,19 @@ export function ChunkInspectorDrawer() {
       <div className="fixed inset-0" onClick={closeInspector} aria-hidden="true" />
       <div className="relative z-10 w-full max-w-[480px] bg-surface border-l border-outline h-screen p-32 flex flex-col justify-between gap-20 overflow-y-auto">
         <div className="flex flex-col gap-20">
-          <header className="flex items-start justify-between gap-15 border-b border-outline pb-15">
-            <div className="min-w-0">
-              <span className="font-t05 text-t05 text-secondary">
-                Chunk &amp; Coordinate Inspector
-              </span>
-              <h2
-                id="inspect-drawer-title"
-                className="font-t02 text-t02 text-on-surface mt-1 break-words"
-              >
-                {data?.document.originalFilename ?? 'Loading document...'}
-              </h2>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => openViewer({ documentId: inspectedDocumentId })}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-subtle font-t05 text-t05 transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
-              >
-                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Open in Viewer</span>
-              </button>
+          <header className="flex flex-col gap-3 border-b border-outline pb-15">
+            <div className="flex items-start justify-between gap-15">
+              <div className="min-w-0">
+                <span className="font-t05 text-t05 text-secondary">
+                  Chunk &amp; Coordinate Inspector
+                </span>
+                <h2
+                  id="inspect-drawer-title"
+                  className="font-t02 text-t02 text-on-surface mt-1 break-words"
+                >
+                  {data?.document.originalFilename ?? 'Loading document...'}
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={closeInspector}
@@ -69,6 +72,26 @@ export function ChunkInspectorDrawer() {
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openViewer({ documentId: inspectedDocumentId })}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-subtle font-t05 text-t05 transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+              >
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Open in Viewer</span>
+              </button>
+              {data?.document.fileType === 'pdf' ? (
+                <button
+                  type="button"
+                  onClick={() => setRerunOcrDoc(data.document)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-subtle font-t05 text-t05 transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+                >
+                  <ScanText className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Re-run OCR</span>
+                </button>
+              ) : null}
             </div>
           </header>
 
@@ -104,6 +127,20 @@ export function ChunkInspectorDrawer() {
                   </span>
                 </div>
               </div>
+
+              {(isScanned || ocrTruncated) ? (
+                <div className="rounded-md border border-outline bg-surface-subtle px-15 py-3 flex items-start gap-2.5">
+                  <Info className="w-4 h-4 text-on-surface-variant shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="flex flex-col gap-1 font-t05 text-t05 text-on-surface-variant">
+                    {isScanned ? (
+                      <p>This PDF was detected as scanned and processed with OCR.</p>
+                    ) : null}
+                    {ocrTruncated ? (
+                      <p>OCR stopped at the page limit. Use Re-run OCR to extract additional pages.</p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
 
               <div className="flex flex-col gap-15">
                 <span className="font-t05 text-t05 text-on-surface-variant">
@@ -166,5 +203,7 @@ export function ChunkInspectorDrawer() {
         </footer>
       </div>
     </div>
+    <RerunOcrModal document={rerunOcrDoc} onClose={() => setRerunOcrDoc(null)} />
+    </>
   );
 }

@@ -2,8 +2,15 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import crypto from 'node:crypto';
 import { Writable } from 'node:stream';
-import type { DocumentChunkDTO, DocumentDTO } from '@documind/shared';
+import type {
+  DocumentChunkDTO,
+  DocumentDTO,
+  DocumentGenre,
+  TagDTO,
+  UpdateDocumentInput,
+} from '@documind/shared';
 import { createApp } from '../src/app.js';
+import { BadRequestError } from '../src/core/errors/AppError.js';
 import { signAccessToken, ACCESS_TOKEN_COOKIE } from '../src/core/utils/jwt.js';
 import {
   CloudinaryService,
@@ -33,7 +40,12 @@ class InMemoryDocumentRepository
 {
   public readonly docs = new Map<string, DocumentRecord>();
   public readonly chunksByDocId = new Map<string, DocumentChunkDTO[]>();
-  public readonly jobsByDocId = new Map<string, { id: string; userId: string }>();
+  public readonly jobsByDocId = new Map<
+    string,
+    { id: string; userId: string; attemptCount: number }
+  >();
+  public readonly tagsById = new Map<string, { userId: string; tag: TagDTO }>();
+  public readonly docTagIds = new Map<string, string[]>();
 
   async findByUserAndHash(
     userId: string,
@@ -65,19 +77,54 @@ class InMemoryDocumentRepository
       originalFilename: input.originalFilename,
       fileType: input.fileType,
       fileSize: input.fileSize,
+      genre: 'General',
       storageUrl: input.storageUrl,
       storagePublicId: input.storagePublicId,
       sha256Hash: input.sha256Hash,
       status: 'pending',
       chunkCount: 0,
       createdAt: now,
+      tags: [],
+      metadata: {},
     };
 
     this.docs.set(id, record);
-    this.jobsByDocId.set(id, { id: jobId, userId: input.userId });
+    this.jobsByDocId.set(id, { id: jobId, userId: input.userId, attemptCount: 1 });
 
     return {
       document: this.toDTO(record),
+      jobId,
+    };
+  }
+
+  async resetOrCreateJobForReprocess(
+    documentId: string,
+    userId: string
+  ): Promise<{ document: DocumentRecord; jobId: string } | null> {
+    const doc = this.docs.get(documentId);
+    if (!doc || doc.userId !== userId) {
+      return null;
+    }
+
+    const updated: DocumentRecord = {
+      ...doc,
+      status: 'pending',
+    };
+    this.docs.set(documentId, updated);
+
+    const existingJob = this.jobsByDocId.get(documentId);
+    if (existingJob && existingJob.userId === userId) {
+      existingJob.attemptCount += 1;
+      return {
+        document: { ...updated, tags: this.hydrateTags(documentId) },
+        jobId: existingJob.id,
+      };
+    }
+
+    const jobId = crypto.randomUUID();
+    this.jobsByDocId.set(documentId, { id: jobId, userId, attemptCount: 1 });
+    return {
+      document: { ...updated, tags: this.hydrateTags(documentId) },
       jobId,
     };
   }
@@ -92,6 +139,13 @@ class InMemoryDocumentRepository
     }
     if (filter.status) {
       items = items.filter((d) => d.status === filter.status);
+    }
+    if (filter.genre) {
+      items = items.filter((d) => d.genre === filter.genre);
+    }
+    if (filter.tagId) {
+      const targetTagId = filter.tagId;
+      items = items.filter((d) => (this.docTagIds.get(d.id) ?? []).includes(targetTagId));
     }
 
     const totalItems = items.length;
@@ -109,9 +163,48 @@ class InMemoryDocumentRepository
       return null;
     }
     return {
-      document: { ...doc },
+      document: { ...doc, tags: this.hydrateTags(documentId) },
       chunks: [...(this.chunksByDocId.get(documentId) ?? [])],
     };
+  }
+
+  async updateByIdForUser(
+    documentId: string,
+    userId: string,
+    update: UpdateDocumentInput
+  ): Promise<DocumentDTO | null> {
+    const doc = this.docs.get(documentId);
+    if (!doc || doc.userId !== userId) {
+      return null;
+    }
+    if (update.title !== undefined) {
+      doc.title = update.title;
+    }
+    if (update.genre !== undefined) {
+      doc.genre = update.genre;
+    }
+    this.docs.set(documentId, doc);
+    return this.toDTO(doc);
+  }
+
+  async replaceTagsForUser(
+    documentId: string,
+    userId: string,
+    tagIds: string[]
+  ): Promise<TagDTO[] | null> {
+    const doc = this.docs.get(documentId);
+    if (!doc || doc.userId !== userId) {
+      return null;
+    }
+    const uniqueIds = [...new Set(tagIds)];
+    for (const id of uniqueIds) {
+      const entry = this.tagsById.get(id);
+      if (!entry || entry.userId !== userId) {
+        throw new BadRequestError('One or more tags do not exist or do not belong to you.');
+      }
+    }
+    this.docTagIds.set(documentId, uniqueIds);
+    return this.hydrateTags(documentId);
   }
 
   async deleteByIdForUser(documentId: string, userId: string): Promise<boolean> {
@@ -122,7 +215,16 @@ class InMemoryDocumentRepository
     this.docs.delete(documentId);
     this.chunksByDocId.delete(documentId);
     this.jobsByDocId.delete(documentId);
+    this.docTagIds.delete(documentId);
     return true;
+  }
+
+  private hydrateTags(documentId: string): TagDTO[] {
+    const ids = this.docTagIds.get(documentId) ?? [];
+    return ids
+      .map((id) => this.tagsById.get(id)?.tag)
+      .filter((t): t is TagDTO => t !== undefined)
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   private toDTO(record: DocumentRecord): DocumentDTO {
@@ -133,10 +235,13 @@ class InMemoryDocumentRepository
       originalFilename: record.originalFilename,
       fileType: record.fileType,
       fileSize: record.fileSize,
+      genre: (record.genre ?? 'General') as DocumentGenre,
       status: record.status,
       chunkCount: record.chunkCount,
       storageUrl: record.storageUrl,
       createdAt: record.createdAt,
+      tags: this.hydrateTags(record.id),
+      metadata: record.metadata,
     };
   }
 }
@@ -481,6 +586,306 @@ describe('Milestone 1.8.1: Document Management APIs (/api/v1/documents)', () => 
       expect(networkErrRes.status).toBe(502);
       expect(networkErrRes.body.success).toBe(false);
       expect(networkErrRes.body.error.code).toBe('STORAGE_FETCH_FAILED');
+    });
+  });
+
+  describe('PATCH /api/v1/documents/:id and PUT /api/v1/documents/:id/tags', () => {
+    it('updates document title and genre, validates input, and isolates other users (404)', async () => {
+      const uploadRes = await request(app)
+        .post('/api/v1/documents/upload')
+        .set('Cookie', makeAuthCookie(user1Id))
+        .attach('files', validPdfBuffer, {
+          filename: 'finance.pdf',
+          contentType: 'application/pdf',
+        });
+      const docId = uploadRes.body.data.documentId as string;
+
+      const badRes = await request(app)
+        .patch(`/api/v1/documents/${docId}`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({});
+      expect(badRes.status).toBe(400);
+
+      const otherUserRes = await request(app)
+        .patch(`/api/v1/documents/${docId}`)
+        .set('Cookie', makeAuthCookie(user2Id))
+        .send({ title: 'Hijacked', genre: 'Legal' });
+      expect(otherUserRes.status).toBe(404);
+
+      const updateRes = await request(app)
+        .patch(`/api/v1/documents/${docId}`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({ title: 'Q4 Forecast', genre: 'Finance' });
+
+      expect(updateRes.status).toBe(200);
+      expect(updateRes.body.success).toBe(true);
+      expect(updateRes.body.data.title).toBe('Q4 Forecast');
+      expect(updateRes.body.data.genre).toBe('Finance');
+    });
+
+    it('replaces document tags, rejects unowned tags (400), isolates docs (404), and filters GET list by genre & tagId', async () => {
+      const tagAId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      const tagBId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+      const otherTagId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+      const now = new Date().toISOString();
+
+      repo.tagsById.set(tagAId, {
+        userId: user1Id,
+        tag: { id: tagAId, name: 'Board', color: '#111111', createdAt: now },
+      });
+      repo.tagsById.set(tagBId, {
+        userId: user1Id,
+        tag: { id: tagBId, name: 'Audit', color: '#222222', createdAt: now },
+      });
+      repo.tagsById.set(otherTagId, {
+        userId: user2Id,
+        tag: { id: otherTagId, name: 'Private', color: '#333333', createdAt: now },
+      });
+
+      const doc1Res = await request(app)
+        .post('/api/v1/documents/upload')
+        .set('Cookie', makeAuthCookie(user1Id))
+        .attach('files', validPdfBuffer, {
+          filename: 'doc1.pdf',
+          contentType: 'application/pdf',
+        });
+      const doc1Id = doc1Res.body.data.documentId as string;
+
+      const doc2Res = await request(app)
+        .post('/api/v1/documents/upload')
+        .set('Cookie', makeAuthCookie(user1Id))
+        .attach('files', Buffer.from('%PDF-1.4\n2 0 obj\n<<>>\nendobj\n%%EOF'), {
+          filename: 'doc2.pdf',
+          contentType: 'application/pdf',
+        });
+      const doc2Id = doc2Res.body.data.documentId as string;
+
+      await request(app)
+        .patch(`/api/v1/documents/${doc1Id}`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({ genre: 'Finance' });
+
+      await request(app)
+        .patch(`/api/v1/documents/${doc2Id}`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({ genre: 'Legal' });
+
+      const unownedDocRes = await request(app)
+        .put(`/api/v1/documents/${doc1Id}/tags`)
+        .set('Cookie', makeAuthCookie(user2Id))
+        .send({ tagIds: [otherTagId] });
+      expect(unownedDocRes.status).toBe(404);
+
+      const unownedTagRes = await request(app)
+        .put(`/api/v1/documents/${doc1Id}/tags`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({ tagIds: [tagAId, otherTagId] });
+      expect(unownedTagRes.status).toBe(400);
+
+      const assignRes = await request(app)
+        .put(`/api/v1/documents/${doc1Id}/tags`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({ tagIds: [tagAId, tagBId] });
+
+      expect(assignRes.status).toBe(200);
+      expect(assignRes.body.data.documentId).toBe(doc1Id);
+      expect(assignRes.body.data.tags.map((t: TagDTO) => t.name)).toEqual(['Audit', 'Board']);
+
+      const filterByGenre = await request(app)
+        .get('/api/v1/documents?genre=Finance')
+        .set('Cookie', makeAuthCookie(user1Id));
+      expect(filterByGenre.status).toBe(200);
+      expect(filterByGenre.body.data.items).toHaveLength(1);
+      expect(filterByGenre.body.data.items[0].id).toBe(doc1Id);
+      expect(filterByGenre.body.data.items[0].genre).toBe('Finance');
+      expect(filterByGenre.body.data.items[0].tags).toHaveLength(2);
+
+      const filterByTag = await request(app)
+        .get(`/api/v1/documents?tagId=${tagBId}`)
+        .set('Cookie', makeAuthCookie(user1Id));
+      expect(filterByTag.status).toBe(200);
+      expect(filterByTag.body.data.items).toHaveLength(1);
+      expect(filterByTag.body.data.items[0].id).toBe(doc1Id);
+    });
+  });
+
+  describe('POST /api/v1/documents/:id/reprocess', () => {
+    it('returns 202, resets job & document status, enqueues OCR job with options, and emits SSE QUEUED', async () => {
+      const uploadRes = await request(app)
+        .post('/api/v1/documents/upload')
+        .set('Cookie', makeAuthCookie(user1Id))
+        .attach('files', validPdfBuffer, {
+          filename: 'scanned.pdf',
+          contentType: 'application/pdf',
+        });
+
+      const docId = uploadRes.body.data.documentId as string;
+      const originalJobId = uploadRes.body.data.jobId as string;
+      const docRecord = repo.docs.get(docId)!;
+      docRecord.status = 'completed';
+      docRecord.metadata = { isScanned: true, ocrLanguage: 'eng', ocrTruncated: true };
+      repo.docs.set(docId, docRecord);
+
+      // Clear initial upload enqueue
+      fakeQueue.enqueued.length = 0;
+
+      const getRes = await request(app)
+        .get(`/api/v1/documents/${docId}`)
+        .set('Cookie', makeAuthCookie(user1Id));
+      expect(getRes.status).toBe(200);
+      expect(getRes.body.data.document.metadata).toEqual({
+        isScanned: true,
+        ocrLanguage: 'eng',
+        ocrTruncated: true,
+      });
+
+      const events: ProcessingProgressEvent[] = [];
+      const unsub = sseService.subscribe(user1Id, (e) => events.push(e));
+
+      const reprocessRes = await request(app)
+        .post(`/api/v1/documents/${docId}/reprocess`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({ ocrLanguage: 'tam', maxPages: 40, forceOcr: false });
+
+      unsub();
+
+      expect(reprocessRes.status).toBe(202);
+      expect(reprocessRes.body.success).toBe(true);
+      expect(reprocessRes.body.data).toMatchObject({
+        jobId: originalJobId,
+        documentId: docId,
+        status: 'pending',
+        originalFilename: 'scanned.pdf',
+        fileType: 'pdf',
+        fileSize: validPdfBuffer.length,
+      });
+      expect(repo.jobsByDocId.get(docId)?.attemptCount).toBe(2);
+      expect(fakeQueue.enqueued).toHaveLength(1);
+      expect(fakeQueue.enqueued[0]).toMatchObject({
+        jobId: originalJobId,
+        documentId: docId,
+        userId: user1Id,
+        fileType: 'pdf',
+        ocrLanguage: 'tam',
+        maxPages: 40,
+        forceOcr: false,
+      });
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        jobId: originalJobId,
+        documentId: docId,
+        userId: user1Id,
+        status: 'queued',
+        stage: 'QUEUED',
+        progress: 0,
+      });
+    });
+
+    it('defaults forceOcr to true and omits unset ocrLanguage/maxPages', async () => {
+      const uploadRes = await request(app)
+        .post('/api/v1/documents/upload')
+        .set('Cookie', makeAuthCookie(user1Id))
+        .attach('files', validPdfBuffer, {
+          filename: 'default-ocr.pdf',
+          contentType: 'application/pdf',
+        });
+
+      const docId = uploadRes.body.data.documentId as string;
+      fakeQueue.enqueued.length = 0;
+
+      const res = await request(app)
+        .post(`/api/v1/documents/${docId}/reprocess`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({});
+
+      expect(res.status).toBe(202);
+      expect(fakeQueue.enqueued).toHaveLength(1);
+      expect(fakeQueue.enqueued[0].forceOcr).toBe(true);
+      expect(fakeQueue.enqueued[0]).not.toHaveProperty('ocrLanguage');
+      expect(fakeQueue.enqueued[0]).not.toHaveProperty('maxPages');
+    });
+
+    it('returns 404 for unowned or missing documents', async () => {
+      const uploadRes = await request(app)
+        .post('/api/v1/documents/upload')
+        .set('Cookie', makeAuthCookie(user1Id))
+        .attach('files', validPdfBuffer, {
+          filename: 'owned-ocr.pdf',
+          contentType: 'application/pdf',
+        });
+      const docId = uploadRes.body.data.documentId as string;
+
+      const otherUserRes = await request(app)
+        .post(`/api/v1/documents/${docId}/reprocess`)
+        .set('Cookie', makeAuthCookie(user2Id))
+        .send({ ocrLanguage: 'eng' });
+      expect(otherUserRes.status).toBe(404);
+
+      const missingRes = await request(app)
+        .post(`/api/v1/documents/${crypto.randomUUID()}/reprocess`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({ ocrLanguage: 'eng' });
+      expect(missingRes.status).toBe(404);
+    });
+
+    it('returns 400 for non-PDF documents', async () => {
+      const docId = crypto.randomUUID();
+      const now = new Date().toISOString();
+      repo.docs.set(docId, {
+        id: docId,
+        userId: user1Id,
+        title: 'Notes',
+        originalFilename: 'notes.md',
+        fileType: 'md',
+        fileSize: 120,
+        genre: 'General',
+        status: 'completed',
+        chunkCount: 2,
+        storageUrl: 'https://res.cloudinary.com/demo/raw/upload/notes.md',
+        storagePublicId: 'documind/notes',
+        sha256Hash: 'a'.repeat(64),
+        createdAt: now,
+        tags: [],
+        metadata: {},
+      });
+
+      const res = await request(app)
+        .post(`/api/v1/documents/${docId}/reprocess`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({ ocrLanguage: 'eng' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.message).toContain('only supported for PDF');
+    });
+
+    it('returns 400 for invalid maxPages or ocrLanguage', async () => {
+      const uploadRes = await request(app)
+        .post('/api/v1/documents/upload')
+        .set('Cookie', makeAuthCookie(user1Id))
+        .attach('files', validPdfBuffer, {
+          filename: 'validate-ocr.pdf',
+          contentType: 'application/pdf',
+        });
+      const docId = uploadRes.body.data.documentId as string;
+
+      const lowPagesRes = await request(app)
+        .post(`/api/v1/documents/${docId}/reprocess`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({ maxPages: 0 });
+      expect(lowPagesRes.status).toBe(400);
+
+      const highPagesRes = await request(app)
+        .post(`/api/v1/documents/${docId}/reprocess`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({ maxPages: 101 });
+      expect(highPagesRes.status).toBe(400);
+
+      const badLangRes = await request(app)
+        .post(`/api/v1/documents/${docId}/reprocess`)
+        .set('Cookie', makeAuthCookie(user1Id))
+        .send({ ocrLanguage: 'klingon' });
+      expect(badLangRes.status).toBe(400);
     });
   });
 });

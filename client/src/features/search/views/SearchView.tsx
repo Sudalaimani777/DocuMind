@@ -5,6 +5,7 @@ import type { DocumentFormat, SearchMode } from '@documind/shared';
 import { cn } from '../../../core/lib/utils';
 import { fetchDocuments } from '../../documents/api/documents.api';
 import { documentQueryKeys } from '../../documents/hooks/useDocuments';
+import { SavedBookmarksTab } from '../../bookmarks/components/SavedBookmarksTab';
 import { BrowseDocumentsFeed } from '../components/BrowseDocumentsFeed';
 import { SearchCommandBar } from '../components/SearchCommandBar';
 import { SearchFiltersSidebar, type DatePreset } from '../components/SearchFiltersSidebar';
@@ -45,12 +46,15 @@ function datePresetToStartIso(preset: DatePreset): string {
  * Clause & Document Search Engine (/search).
  */
 export function SearchView() {
+  const [activeTab, setActiveTab] = useState<'results' | 'bookmarks'>('results');
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
   const [minConfidence, setMinConfidence] = useState<number>(0);
   const [selectedFormats, setSelectedFormats] = useState<DocumentFormat[]>(ALL_FORMATS);
 
   const mode = useSearchStore((s) => s.mode);
   const format = useSearchStore((s) => s.format);
+  const genre = useSearchStore((s) => s.genre);
+  const tagIds = useSearchStore((s) => s.tagIds);
   const startDate = useSearchStore((s) => s.startDate);
   const endDate = useSearchStore((s) => s.endDate);
   const documentId = useSearchStore((s) => s.documentId);
@@ -58,6 +62,8 @@ export function SearchView() {
 
   const setMode = useSearchStore((s) => s.setMode);
   const setFormat = useSearchStore((s) => s.setFormat);
+  const setGenre = useSearchStore((s) => s.setGenre);
+  const toggleTagId = useSearchStore((s) => s.toggleTagId);
   const setDateRange = useSearchStore((s) => s.setDateRange);
   const setDocumentId = useSearchStore((s) => s.setDocumentId);
   const setSelectedResult = useSearchStore((s) => s.setSelectedResult);
@@ -74,6 +80,8 @@ export function SearchView() {
     q: debouncedQuery,
     mode,
     format,
+    genre,
+    tagIds: tagIds.length > 0 ? tagIds : undefined,
     startDate: startDate || undefined,
     endDate: endDate || undefined,
     documentId,
@@ -85,12 +93,14 @@ export function SearchView() {
       status: 'completed',
       limit: 50,
       ...(format ? { fileType: format } : {}),
+      ...(genre ? { genre } : {}),
     }),
     queryFn: () =>
       fetchDocuments({
         status: 'completed',
         limit: 50,
         ...(format ? { fileType: format } : {}),
+        ...(genre ? { genre } : {}),
       }),
     enabled: !hasQuery && effectiveSelectedFormats.length > 0,
     staleTime: 0,
@@ -107,11 +117,16 @@ export function SearchView() {
       ) {
         return false;
       }
+      if (genre && doc.genre !== genre) return false;
+      if (tagIds.length > 0) {
+        const docTagIds = new Set((doc.tags ?? []).map((t) => t.id));
+        if (!tagIds.some((id) => docTagIds.has(id))) return false;
+      }
       if (startMs && new Date(doc.createdAt).getTime() < startMs) return false;
       if (documentId && doc.id !== documentId) return false;
       return true;
     });
-  }, [browseDocsQuery.data?.items, effectiveSelectedFormats, startDate, documentId]);
+  }, [browseDocsQuery.data?.items, effectiveSelectedFormats, genre, tagIds, startDate, documentId]);
 
   const filteredResults = useMemo(() => {
     if (effectiveSelectedFormats.length === 0) return [];
@@ -130,6 +145,8 @@ export function SearchView() {
 
   const hasActiveFilters = Boolean(
     format ||
+      genre ||
+      tagIds.length > 0 ||
       startDate ||
       endDate ||
       documentId ||
@@ -207,16 +224,59 @@ export function SearchView() {
               );
             })}
           </div>
+            <div
+              role="tablist"
+              aria-label="Search View"
+              className="inline-flex items-center gap-1 p-1 rounded-md bg-surface-subtle border border-outline self-start"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'results'}
+                onClick={() => setActiveTab('results')}
+                className={cn(
+                  'px-3 py-1 rounded-md font-t05 text-t05 transition-colors duration-standard ease-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus',
+                  activeTab === 'results'
+                    ? 'bg-surface text-on-surface shadow-xs'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                )}
+              >
+                Search Results
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'bookmarks'}
+                onClick={() => setActiveTab('bookmarks')}
+                className={cn(
+                  'px-3 py-1 rounded-md font-t05 text-t05 transition-colors duration-standard ease-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus',
+                  activeTab === 'bookmarks'
+                    ? 'bg-surface text-on-surface shadow-xs'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                )}
+              >
+                Saved Bookmarks
+              </button>
+            </div>
         </div>
       </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-5 items-start">
+      {activeTab === 'bookmarks' ? (
+        <section>
+          <SavedBookmarksTab />
+        </section>
+      ) : (
+        <section className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-5 items-start">
         <SearchFiltersSidebar
           selectedFormats={effectiveSelectedFormats}
+          selectedGenre={genre}
+          selectedTagIds={tagIds}
           datePreset={datePreset}
           minConfidence={minConfidence}
           documentId={documentId}
           onToggleFormat={handleFormatToggle}
+          onGenreChange={setGenre}
+          onToggleTagId={toggleTagId}
           onDatePresetChange={handleDatePresetChange}
           onMinConfidenceChange={setMinConfidence}
           onClearDocumentScope={() => setDocumentId(undefined)}
@@ -280,6 +340,7 @@ export function SearchView() {
           )}
         </div>
       </section>
+      )}
 
       <SourceChunkDrawer result={selectedResult} onClose={() => setSelectedResult(null)} />
     </>

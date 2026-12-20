@@ -52,6 +52,14 @@ import { createSettingsRouter } from './features/settings/settings.routes.js';
 import { DashboardService } from './features/dashboard/dashboard.service.js';
 import { DashboardController } from './features/dashboard/dashboard.controller.js';
 import { createDashboardRouter } from './features/dashboard/dashboard.routes.js';
+import { DrizzleTagRepository } from './features/tags/tag.repository.js';
+import { TagService } from './features/tags/tag.service.js';
+import { TagController } from './features/tags/tag.controller.js';
+import { createTagsRouter } from './features/tags/tag.routes.js';
+import { DrizzleBookmarkRepository } from './features/bookmarks/bookmark.repository.js';
+import { BookmarkService } from './features/bookmarks/bookmark.service.js';
+import { BookmarkController } from './features/bookmarks/bookmark.controller.js';
+import { createBookmarksRouter } from './features/bookmarks/bookmark.routes.js';
 
 export interface AppDependencies {
   authService?: AuthService;
@@ -64,6 +72,8 @@ export interface AppDependencies {
   settingsService?: SettingsService;
   dashboardService?: DashboardService;
   ragAnalyticsService?: RagAnalyticsService;
+  tagService?: TagService;
+  bookmarkService?: BookmarkService;
   healthDeps?: HealthDependencies;
 }
 
@@ -150,6 +160,15 @@ export function createApp(deps: AppDependencies = {}): Express {
     );
   const documentController = new DocumentController(documentService);
   app.use('/api/v1/documents', createDocumentsRouter(documentController));
+
+  const tagService = deps.tagService ?? new TagService(new DrizzleTagRepository());
+  const tagController = new TagController(tagService);
+  app.use('/api/v1/tags', createTagsRouter(tagController));
+
+  const bookmarkService =
+    deps.bookmarkService ?? new BookmarkService(new DrizzleBookmarkRepository());
+  const bookmarkController = new BookmarkController(bookmarkService);
+  app.use('/api/v1/bookmarks', createBookmarksRouter(bookmarkController));
 
   const settingsService = deps.settingsService ?? new SettingsService();
   const settingsController = new SettingsController(settingsService);

@@ -6,6 +6,7 @@ import { Drawer } from '../../../components/layout/Drawer';
 import { formatCoordinates } from '../../../core/lib/formatCoordinates';
 import { FormatBadge } from '../../documents/components/FormatBadge';
 import { useDocumentViewerStore } from '../../documents/stores/useDocumentViewerStore';
+import { BookmarkToggleButton } from '../../bookmarks/components/BookmarkToggleButton';
 
 interface CitationDrawerProps {
   citation: CitationDTO | null;
@@ -93,25 +94,29 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps) {
           </div>
 
           <footer className="flex items-center justify-between gap-15 pt-20 border-t border-outline">
-            <button
-              type="button"
-              onClick={() =>
-                openViewer({
-                  documentId: citation.documentId,
-                  chunkId: citation.chunkId,
-                  coordinates: citation.coordinates,
-                })
-              }
-              className="inline-flex items-center gap-1.5 px-15 py-2.5 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-subtle font-t04 text-t04-medium transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
-            >
-              <Eye className="w-4 h-4" aria-hidden="true" />
-              <span>Open in Viewer</span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() =>
+                  openViewer({
+                    documentId: citation.documentId,
+                    chunkId: citation.chunkId,
+                    coordinates: citation.coordinates,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-15 py-2.5 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-subtle font-t04 text-t04-medium transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+              >
+                <Eye className="w-4 h-4" aria-hidden="true" />
+                <span>Open in Viewer</span>
+              </button>
+
+              <BookmarkToggleButton chunkId={citation.chunkId} />
+            </div>
 
             <button
               type="button"
               onClick={onClose}
-              className="px-20 py-2.5 rounded-md bg-secondary text-on-secondary font-t04 text-t04-medium hover:bg-primary hover:text-on-primary transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+              className="px-20 py-2.5 rounded-md bg-secondary text-on-secondary font-t04 text-t04-medium hover:bg-primary hover:text-on-primary transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus shrink-0"
             >
               Done
             </button>

@@ -10,6 +10,10 @@ import {
   chatSessions,
   chatMessages,
   ragQueryLogs,
+  workspaceSettings,
+  tags,
+  documentTags,
+  bookmarks,
 } from '../src/core/db/schema.js';
 import { db, pool } from '../src/core/db/index.js';
 
@@ -295,6 +299,118 @@ describe('Milestone 1.2: Unified Config & Database Layer', () => {
 
       const indexNames = cfg.indexes.map((i) => i.config.name);
       expect(indexNames).toContain('idx_rag_logs_user_created');
+    });
+
+    it('defines tags table with user_id cascade FK, lower-case unique index, and user_id index', () => {
+      const cfg = getTableConfig(tags);
+      expect(cfg.name).toBe('tags');
+
+      const colNames = cfg.columns.map((c) => c.name);
+      expect(colNames).toEqual(
+        expect.arrayContaining(['id', 'user_id', 'name', 'color', 'created_at'])
+      );
+
+      expect(tags.color.default).toBe('#6A6A6A');
+      expect(tags.color.notNull).toBe(true);
+      expect(tags.name.notNull).toBe(true);
+
+      expect(cfg.foreignKeys).toHaveLength(1);
+      expect(cfg.foreignKeys[0].onDelete).toBe('cascade');
+
+      const indexNames = cfg.indexes.map((i) => i.config.name);
+      expect(indexNames).toEqual(
+        expect.arrayContaining(['uq_user_tag_name_lower', 'idx_tags_user_id'])
+      );
+
+      const uqIdx = cfg.indexes.find((i) => i.config.name === 'uq_user_tag_name_lower');
+      expect(uqIdx?.config.unique).toBe(true);
+    });
+
+    it('defines document_tags join table with composite PK, cascade FKs, and tag_id index', () => {
+      const cfg = getTableConfig(documentTags);
+      expect(cfg.name).toBe('document_tags');
+
+      const colNames = cfg.columns.map((c) => c.name);
+      expect(colNames).toEqual(expect.arrayContaining(['document_id', 'tag_id']));
+
+      expect(cfg.primaryKeys).toHaveLength(1);
+      expect(cfg.primaryKeys[0].columns.map((c) => c.name)).toEqual(['document_id', 'tag_id']);
+
+      expect(cfg.foreignKeys).toHaveLength(2);
+      expect(cfg.foreignKeys.every((fk) => fk.onDelete === 'cascade')).toBe(true);
+
+      const indexNames = cfg.indexes.map((i) => i.config.name);
+      expect(indexNames).toContain('idx_doc_tags_tag_id');
+    });
+
+    it('defines bookmarks table with cascade FKs, unique (user_id, chunk_id) index, and user_created index', () => {
+      const cfg = getTableConfig(bookmarks);
+      expect(cfg.name).toBe('bookmarks');
+
+      const colNames = cfg.columns.map((c) => c.name);
+      expect(colNames).toEqual(
+        expect.arrayContaining([
+          'id',
+          'user_id',
+          'chunk_id',
+          'document_id',
+          'note',
+          'created_at',
+        ])
+      );
+
+      expect(bookmarks.userId.notNull).toBe(true);
+      expect(bookmarks.chunkId.notNull).toBe(true);
+      expect(bookmarks.documentId.notNull).toBe(true);
+      expect(bookmarks.note.notNull).toBe(false);
+      expect(bookmarks.createdAt.notNull).toBe(true);
+
+      expect(cfg.foreignKeys).toHaveLength(3);
+      expect(cfg.foreignKeys.every((fk) => fk.onDelete === 'cascade')).toBe(true);
+
+      const indexNames = cfg.indexes.map((i) => i.config.name);
+      expect(indexNames).toEqual(
+        expect.arrayContaining(['uq_user_bookmark_chunk', 'idx_bookmarks_user_created'])
+      );
+
+      const uqIdx = cfg.indexes.find((i) => i.config.name === 'uq_user_bookmark_chunk');
+      expect(uqIdx?.config.unique).toBe(true);
+      expect(uqIdx?.config.columns.map((c) => (c as { name: string }).name)).toEqual([
+        'user_id',
+        'chunk_id',
+      ]);
+
+      const userCreatedIdx = cfg.indexes.find(
+        (i) => i.config.name === 'idx_bookmarks_user_created'
+      );
+      expect(userCreatedIdx?.config.columns.map((c) => (c as { name: string }).name)).toEqual([
+        'user_id',
+        'created_at',
+      ]);
+    });
+
+    it('defines workspace_settings table with ocr_language defaulting to eng and not null', () => {
+      const cfg = getTableConfig(workspaceSettings);
+      expect(cfg.name).toBe('workspace_settings');
+
+      const colNames = cfg.columns.map((c) => c.name);
+      expect(colNames).toEqual(
+        expect.arrayContaining([
+          'id',
+          'user_id',
+          'active_ai_provider',
+          'chunk_size',
+          'chunk_overlap',
+          'ocr_language',
+          'created_at',
+          'updated_at',
+        ])
+      );
+
+      expect(workspaceSettings.ocrLanguage.name).toBe('ocr_language');
+      expect(workspaceSettings.ocrLanguage.default).toBe('eng');
+      expect(workspaceSettings.ocrLanguage.notNull).toBe(true);
+      expect(workspaceSettings.ocrLanguage.getSQLType()).toBe('varchar(20)');
     });
   });
 

@@ -11,6 +11,9 @@ const LibraryView = lazy(() => import('../features/documents/views/LibraryView')
 const SearchView = lazy(() => import('../features/search/views/SearchView'));
 const ChatView = lazy(() => import('../features/chat/views/ChatView'));
 const HistoryView = lazy(() => import('../features/chat-history/views/HistoryView'));
+const ProcessingHistoryView = lazy(
+  () => import('../features/documents/views/ProcessingHistoryView')
+);
 const SettingsView = lazy(() => import('../features/settings/views/SettingsView'));
 const EditProfileView = lazy(() => import('../features/settings/views/EditProfileView'));
 
@@ -59,6 +62,14 @@ export const router = createBrowserRouter([
       {
         path: 'documents',
         element: <Navigate to="/library" replace />,
+      },
+      {
+        path: 'jobs',
+        element: (
+          <Suspense fallback={<RouteLoader />}>
+            <ProcessingHistoryView />
+          </Suspense>
+        ),
       },
       {
         path: 'search',

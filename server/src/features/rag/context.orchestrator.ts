@@ -7,8 +7,9 @@ import type { IDocumentRepository } from '../documents/document.repository.js';
 import type { SearchService } from '../search/search.service.js';
 import { AppError, NotFoundError } from '../../core/errors/AppError.js';
 import { CitationTracker } from './citation.service.js';
+import { generateFollowUpSuggestions } from './followup.generator.js';
 import { buildGroundedPrompt, type PromptHistoryMessage } from './prompt.builder.js';
-import type { RagSseDoneData, RagSseEmitFn } from './sse.emitter.js';
+import type { RagSseDoneData, RagSseEmitFn, RagSseSuggestionsData } from './sse.emitter.js';
 import type { RagAnalyticsService, RecordRagQueryLogInput } from './ragAnalytics.service.js';
 
 const GROUNDED_FALLBACK_MESSAGE =
@@ -42,7 +43,8 @@ export class ContextOrchestrator {
       providerOverride?: AIProviderType
     ) => LLMProvider | Promise<LLMProvider> = (_userId, providerOverride) =>
       createLLMProvider(providerOverride),
-    private readonly ragAnalyticsService?: Pick<RagAnalyticsService, 'recordQueryLog'>
+    private readonly ragAnalyticsService?: Pick<RagAnalyticsService, 'recordQueryLog'>,
+    private readonly followUpGenerator: typeof generateFollowUpSuggestions = generateFollowUpSuggestions
   ) {}
 
   private async recordTelemetrySafely(input: RecordRagQueryLogInput): Promise<void> {
@@ -251,5 +253,26 @@ export class ContextOrchestrator {
       avgSimilarity,
       isRefusal,
     });
+
+    if (chunks.length > 0 && !isRefusal && !signal?.aborted) {
+      try {
+        const suggestions = await this.followUpGenerator({
+          query,
+          answer: assistantAnswer,
+          chunks,
+          llmProvider,
+          signal,
+        });
+        if (suggestions.length > 0 && !signal?.aborted) {
+          const suggestionsPayload: RagSseSuggestionsData = {
+            messageId: exchange.assistantMessage.id,
+            suggestions,
+          };
+          emit('suggestions', suggestionsPayload);
+        }
+      } catch {
+        // Follow-up suggestion failures must never break the completed RAG stream.
+      }
+    }
   }
 }

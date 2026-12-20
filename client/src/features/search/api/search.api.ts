@@ -1,10 +1,12 @@
-import type { DocumentFormat, SearchMode, SearchResponseDTO } from '@documind/shared';
+import type { DocumentFormat, DocumentGenre, SearchMode, SearchResponseDTO } from '@documind/shared';
 import { apiClient } from '../../../core/api/client';
 
 export interface SearchRequestParams {
   q: string;
   mode: SearchMode;
   format?: DocumentFormat;
+  genre?: DocumentGenre;
+  tagIds?: string[];
   startDate?: string;
   endDate?: string;
   documentId?: string;
@@ -26,6 +28,10 @@ export async function executeSearch(params: SearchRequestParams): Promise<Search
   };
 
   if (params.format) cleanParams.format = params.format;
+  if (params.genre) cleanParams.genre = params.genre;
+  if (params.tagIds && params.tagIds.length > 0) {
+    cleanParams.tagIds = params.tagIds.join(',');
+  }
   if (params.startDate) cleanParams.startDate = params.startDate;
   if (params.endDate) cleanParams.endDate = params.endDate;
   if (params.documentId) cleanParams.documentId = params.documentId;

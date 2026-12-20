@@ -29,9 +29,15 @@ export interface RagDonePayload {
   messageId?: string;
 }
 
+export interface RagSuggestionsPayload {
+  messageId: string;
+  suggestions: string[];
+}
+
 export interface RagStreamHandlers {
   onToken: (token: string) => void;
   onCitation: (citation: CitationDTO) => void;
+  onSuggestions?: (payload: RagSuggestionsPayload) => void;
   onError: (message: string) => void;
   onDone: (payload: RagDonePayload) => void;
 }
@@ -98,6 +104,23 @@ function dispatchSseBlock(rawBlock: string, handlers: RagStreamHandlers): void {
 
   if (eventName === 'done') {
     handlers.onDone(parsed as RagDonePayload);
+    return;
+  }
+
+  if (eventName === 'suggestions') {
+    const payload = parsed as Partial<RagSuggestionsPayload>;
+    if (
+      typeof payload.messageId === 'string' &&
+      payload.messageId.length > 0 &&
+      Array.isArray(payload.suggestions)
+    ) {
+      const suggestions = payload.suggestions.filter(
+        (item): item is string => typeof item === 'string' && item.trim().length > 0
+      );
+      if (suggestions.length > 0) {
+        handlers.onSuggestions?.({ messageId: payload.messageId, suggestions });
+      }
+    }
   }
 }
 

@@ -30,6 +30,14 @@ export interface UserDTO {
   createdAt: string;
 }
 
+export interface TagDTO {
+  id: string;
+  name: string;
+  color: string;
+  createdAt: string;
+  documentCount?: number;
+}
+
 export interface DocumentDTO {
   id: string;
   userId: string;
@@ -42,6 +50,8 @@ export interface DocumentDTO {
   chunkCount: number;
   storageUrl: string;
   createdAt: string;
+  tags?: TagDTO[];
+  metadata?: Record<string, unknown>;
 }
 
 export interface CoordinatesDTO {
@@ -67,11 +77,16 @@ export interface DocumentChunkDTO {
 export interface ProcessingJobDTO {
   id: string;
   documentId: string;
+  originalFilename?: string;
+  fileType?: string;
   status: string;
   stage: string;
   progress: number;
   attemptCount: number;
   errorLog?: string;
+  createdAt?: string;
+  startedAt?: string | null;
+  completedAt?: string | null;
 }
 
 export interface ApiResponse<T> {
@@ -101,6 +116,7 @@ export interface SearchResultItemDTO {
   documentTitle: string;
   originalFilename: string;
   fileType: DocumentFormat;
+  genre?: DocumentGenre;
   storageUrl: string;
   chunkIndex: number;
   content: string;
@@ -159,6 +175,18 @@ export interface ChatMessageDTO {
   createdAt: string;
 }
 
+export type OcrLanguage =
+  | 'eng'
+  | 'tam'
+  | 'hin'
+  | 'spa'
+  | 'fra'
+  | 'deu'
+  | 'jpn'
+  | 'chi_sim'
+  | 'ara'
+  | 'por';
+
 export type AIProviderType = 'ollama' | 'gemini';
 
 export type DiagnosticProviderType = AIProviderType | 'cloudinary';
@@ -168,6 +196,7 @@ export interface WorkspaceSettingsDTO {
   activeAiProvider: AIProviderType;
   chunkSize: number;
   chunkOverlap: number;
+  ocrLanguage?: OcrLanguage;
   updatedAt: string;
 }
 
@@ -259,4 +288,18 @@ export interface RagAnalyticsDTO {
     gemini: number;
   };
   dailyTrend: RagAnalyticsDailyPointDTO[];
+}
+
+export interface BookmarkDTO {
+  id: string;
+  userId: string;
+  chunkId: string;
+  documentId: string;
+  documentTitle: string;
+  originalFilename: string;
+  fileType: DocumentFormat;
+  coordinates: CoordinatesDTO;
+  content: string;
+  note?: string | null;
+  createdAt: string;
 }

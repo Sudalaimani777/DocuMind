@@ -1,6 +1,6 @@
 import { Worker, type Job } from 'bullmq';
 import { eq } from 'drizzle-orm';
-import type { CoordinatesDTO, DocumentGenre } from '@documind/shared';
+import type { CoordinatesDTO, DocumentGenre, WorkspaceSettingsDTO } from '@documind/shared';
 import { unifiedConfig } from '../../core/config/unifiedConfig.js';
 import { db } from '../../core/db/index.js';
 import { documentChunks, documents, processingJobs } from '../../core/db/schema.js';
@@ -188,11 +188,12 @@ export class DocumentIngestionProcessor {
     const { jobId, documentId, userId, fileType, storageUrl } = jobData;
 
     try {
-      let userSettings = {
+      let userSettings: WorkspaceSettingsDTO = {
         userId,
         activeAiProvider: unifiedConfig.ai.defaultProvider,
         chunkSize: 600,
         chunkOverlap: 100,
+        ocrLanguage: 'eng' as const,
         updatedAt: new Date(0).toISOString(),
       };
       try {
@@ -228,8 +229,10 @@ export class DocumentIngestionProcessor {
 
       let extraction = await extractDocumentContent(buffer, fileType);
 
-      if (extraction.isScanned && fileType === 'pdf') {
+      if ((extraction.isScanned || jobData.forceOcr) && fileType === 'pdf') {
         extraction = await this.ocrExtractor(buffer, {
+          language: jobData.ocrLanguage ?? userSettings.ocrLanguage ?? 'eng',
+          maxPages: jobData.maxPages,
           onPageProgress: async (page, totalPages) => {
             if (extendLock) {
               await extendLock().catch(() => undefined);

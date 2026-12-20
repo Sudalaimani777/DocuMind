@@ -406,7 +406,9 @@ describe('RAG API (POST /api/v1/chat/rag)', () => {
       searchService,
       historyService,
       documentRepo,
-      () => llmProvider
+      () => llmProvider,
+      undefined,
+      async () => []
     );
 
     const emitted: Array<{ event: string; data: unknown }> = [];
@@ -565,5 +567,126 @@ describe('RAG API (POST /api/v1/chat/rag)', () => {
       messageId: ASSISTANT_MSG_ID,
     });
     expect(recordQueryLog).toHaveBeenCalledTimes(1);
+  });
+
+  it('emits suggestions event after done for grounded non-refusal answers', async () => {
+    const searchService = {
+      search: vi.fn().mockResolvedValue(createSampleSearchResponse(true)),
+    } as unknown as SearchService;
+    const historyService = createMockHistoryService();
+    const documentRepo = { findByIdForUser: vi.fn() } as unknown as IDocumentRepository;
+    const llmProvider: LLMProvider = {
+      providerName: 'ollama',
+      streamCompletion: vi.fn(async (_prompt, onChunk) => {
+        await onChunk('Revenue grew by 24% [1].');
+        return 'Revenue grew by 24% [1].';
+      }),
+    };
+    const followUpGenerator = vi.fn().mockResolvedValue([
+      'What drove the 24% growth?',
+      'How did operating expenses change?',
+    ]);
+
+    const orchestrator = new ContextOrchestrator(
+      searchService,
+      historyService,
+      documentRepo,
+      () => llmProvider,
+      undefined,
+      followUpGenerator
+    );
+    const app = createApp({ ragController: new RagController(orchestrator) });
+
+    const res = await request(app)
+      .post('/api/v1/chat/rag')
+      .set('Cookie', authCookieFor())
+      .send({ query: 'What was Q3 revenue?' });
+
+    expect(res.status).toBe(200);
+    const events = parseSseEvents(res.text);
+    const doneIndex = events.findIndex((e) => e.event === 'done');
+    const suggestionsIndex = events.findIndex((e) => e.event === 'suggestions');
+
+    expect(doneIndex).toBeGreaterThan(-1);
+    expect(suggestionsIndex).toBeGreaterThan(doneIndex);
+    expect(events[suggestionsIndex].data).toEqual({
+      messageId: ASSISTANT_MSG_ID,
+      suggestions: [
+        'What drove the 24% growth?',
+        'How did operating expenses change?',
+      ],
+    });
+    expect(followUpGenerator).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips suggestions when 0 chunks match (refusal)', async () => {
+    const searchService = {
+      search: vi.fn().mockResolvedValue(createSampleSearchResponse(false)),
+    } as unknown as SearchService;
+    const historyService = createMockHistoryService();
+    const documentRepo = { findByIdForUser: vi.fn() } as unknown as IDocumentRepository;
+    const llmProvider: LLMProvider = {
+      providerName: 'ollama',
+      streamCompletion: vi.fn(),
+    };
+    const followUpGenerator = vi.fn().mockResolvedValue(['Should not be called?']);
+
+    const orchestrator = new ContextOrchestrator(
+      searchService,
+      historyService,
+      documentRepo,
+      () => llmProvider,
+      undefined,
+      followUpGenerator
+    );
+    const app = createApp({ ragController: new RagController(orchestrator) });
+
+    const res = await request(app)
+      .post('/api/v1/chat/rag')
+      .set('Cookie', authCookieFor())
+      .send({ query: 'Unrelated question?' });
+
+    expect(res.status).toBe(200);
+    const events = parseSseEvents(res.text);
+    expect(events.some((e) => e.event === 'suggestions')).toBe(false);
+    expect(followUpGenerator).not.toHaveBeenCalled();
+  });
+
+  it('skips suggestions when LLM returns a grounded refusal message', async () => {
+    const searchService = {
+      search: vi.fn().mockResolvedValue(createSampleSearchResponse(true)),
+    } as unknown as SearchService;
+    const historyService = createMockHistoryService();
+    const documentRepo = { findByIdForUser: vi.fn() } as unknown as IDocumentRepository;
+    const refusalText =
+      'The provided documents do not contain information to answer this question.';
+    const llmProvider: LLMProvider = {
+      providerName: 'ollama',
+      streamCompletion: vi.fn(async (_prompt, onChunk) => {
+        await onChunk(refusalText);
+        return refusalText;
+      }),
+    };
+    const followUpGenerator = vi.fn().mockResolvedValue(['Should not be called?']);
+
+    const orchestrator = new ContextOrchestrator(
+      searchService,
+      historyService,
+      documentRepo,
+      () => llmProvider,
+      undefined,
+      followUpGenerator
+    );
+    const app = createApp({ ragController: new RagController(orchestrator) });
+
+    const res = await request(app)
+      .post('/api/v1/chat/rag')
+      .set('Cookie', authCookieFor())
+      .send({ query: 'What is the CEO favorite color?' });
+
+    expect(res.status).toBe(200);
+    const events = parseSseEvents(res.text);
+    expect(events.some((e) => e.event === 'suggestions')).toBe(false);
+    expect(followUpGenerator).not.toHaveBeenCalled();
   });
 });

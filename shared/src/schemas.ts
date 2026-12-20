@@ -1,4 +1,31 @@
 import { z } from 'zod';
+import type { OcrLanguage } from './types.js';
+
+export const OCR_LANGUAGE_OPTIONS: ReadonlyArray<{ code: OcrLanguage; label: string }> = [
+  { code: 'eng', label: 'English' },
+  { code: 'tam', label: 'Tamil' },
+  { code: 'hin', label: 'Hindi' },
+  { code: 'spa', label: 'Spanish' },
+  { code: 'fra', label: 'French' },
+  { code: 'deu', label: 'German' },
+  { code: 'jpn', label: 'Japanese' },
+  { code: 'chi_sim', label: 'Simplified Chinese' },
+  { code: 'ara', label: 'Arabic' },
+  { code: 'por', label: 'Portuguese' },
+] as const;
+
+export const ocrLanguageSchema = z.enum([
+  'eng',
+  'tam',
+  'hin',
+  'spa',
+  'fra',
+  'deu',
+  'jpn',
+  'chi_sim',
+  'ara',
+  'por',
+]);
 
 export const signupSchema = z.object({
   name: z
@@ -75,6 +102,18 @@ export const aiProviderSchema = z.enum(['ollama', 'gemini']);
 
 export const searchModeSchema = z.enum(['hybrid', 'semantic', 'keyword']).default('hybrid');
 
+const normalizeTagIds = (val: unknown): unknown => {
+  if (val === undefined || val === null || val === '') return undefined;
+  if (typeof val === 'string') {
+    const parts = val
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    return parts.length > 0 ? parts : undefined;
+  }
+  return val;
+};
+
 export const searchQuerySchema = z
   .object({
     q: z
@@ -84,6 +123,11 @@ export const searchQuerySchema = z
       .max(300, 'Search query must not exceed 300 characters'),
     mode: searchModeSchema,
     format: documentFormatSchema.optional(),
+    genre: documentGenreSchema.optional(),
+    tagIds: z.preprocess(
+      normalizeTagIds,
+      z.array(z.string().uuid('Invalid tagId UUID')).max(20, 'Maximum 20 tags allowed').optional()
+    ),
     startDate: z.coerce.date().optional(),
     endDate: z.coerce.date().optional(),
     documentId: z.string().uuid('Invalid documentId UUID').optional(),
@@ -121,6 +165,7 @@ export const updateSettingsSchema = z
       .number()
       .int('Chunk overlap must be an integer')
       .min(0, 'Chunk overlap must be at least 0'),
+    ocrLanguage: ocrLanguageSchema.optional(),
   })
   .refine((data) => data.chunkOverlap < data.chunkSize, {
     message: 'chunkOverlap must be strictly less than chunkSize',
@@ -160,6 +205,58 @@ export const updateProfileSchema = z.object({
     .max(255, 'Email must not exceed 255 characters'),
 });
 
+export const tagColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#[0-9A-Fa-f]{6}$/, 'Invalid hex color')
+  .default('#6A6A6A');
+
+export const createTagSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Tag name is required')
+    .max(50, 'Tag name must not exceed 50 characters'),
+  color: tagColorSchema,
+});
+
+export const updateDocumentSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, 'Title cannot be blank')
+      .max(255, 'Title must not exceed 255 characters')
+      .optional(),
+    genre: documentGenreSchema.optional(),
+  })
+  .refine((data) => data.title !== undefined || data.genre !== undefined, {
+    message: 'At least one of title or genre must be provided',
+  });
+
+export const assignDocumentTagsSchema = z.object({
+  tagIds: z
+    .array(z.string().uuid('Invalid tagId UUID'))
+    .max(20, 'A document can have at most 20 tags'),
+});
+
+export const createBookmarkSchema = z.object({
+  chunkId: z.string().uuid('Invalid chunkId UUID'),
+  note: z
+    .string()
+    .trim()
+    .max(500, 'Note must not exceed 500 characters')
+    .optional(),
+});
+
+export const bookmarksQuerySchema = paginationSchema;
+
+export const reprocessDocumentSchema = z.object({
+  ocrLanguage: ocrLanguageSchema.optional(),
+  maxPages: z.coerce.number().int().min(1).max(100).optional(),
+  forceOcr: z.boolean().optional(),
+});
+
 export type SignupInput = z.infer<typeof signupSchema>;
 export type SigninInput = z.infer<typeof signinSchema>;
 export type DocumentUploadQuery = z.infer<typeof documentUploadQuerySchema>;
@@ -172,3 +269,9 @@ export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 export type TestConnectionInput = z.infer<typeof testConnectionSchema>;
 export type RagFeedbackRequestInput = z.infer<typeof ragFeedbackRequestSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type CreateTagInput = z.infer<typeof createTagSchema>;
+export type UpdateDocumentInput = z.infer<typeof updateDocumentSchema>;
+export type AssignDocumentTagsInput = z.infer<typeof assignDocumentTagsSchema>;
+export type CreateBookmarkInput = z.infer<typeof createBookmarkSchema>;
+export type BookmarksQueryInput = z.infer<typeof bookmarksQuerySchema>;
+export type ReprocessDocumentInput = z.infer<typeof reprocessDocumentSchema>;

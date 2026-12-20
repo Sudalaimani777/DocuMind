@@ -1,13 +1,18 @@
 import type { Response } from 'express';
 import type { CitationDTO } from '@documind/shared';
 
-export type RagSseEventType = 'token' | 'citation' | 'error' | 'done';
+export type RagSseEventType = 'token' | 'citation' | 'suggestions' | 'error' | 'done';
 
 export interface RagSseTokenData {
   text: string;
 }
 
 export type RagSseCitationData = CitationDTO;
+
+export interface RagSseSuggestionsData {
+  messageId: string;
+  suggestions: string[];
+}
 
 export interface RagSseErrorData {
   code: string;

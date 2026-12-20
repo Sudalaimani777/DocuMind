@@ -33,23 +33,32 @@ const STATUS_MAP: Record<string, StatusConfig> = {
   },
 };
 
-export function StatusBadge({ status }: { status: string }) {
+export function StatusBadge({
+  status,
+  iconOnly = false,
+}: {
+  status: string;
+  iconOnly?: boolean;
+}) {
   const cfg = STATUS_MAP[status.toLowerCase()] ?? STATUS_MAP.pending;
   const Icon = cfg.Icon;
 
   return (
     <span
       role="status"
+      title={cfg.label}
       className={cn(
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded-pill border font-t05 text-t05',
+        iconOnly
+          ? 'inline-flex items-center justify-center w-7 h-7 rounded-pill border'
+          : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-pill border font-t05 text-t05',
         cfg.pillClass
       )}
     >
       <Icon
-        className={cn('w-3 h-3', cfg.spin ? 'animate-spin' : undefined)}
+        className={cn(iconOnly ? 'w-3.5 h-3.5' : 'w-3 h-3', cfg.spin ? 'animate-spin' : undefined)}
         aria-hidden="true"
       />
-      <span>{cfg.label}</span>
+      <span className={iconOnly ? 'sr-only' : undefined}>{cfg.label}</span>
     </span>
   );
 }

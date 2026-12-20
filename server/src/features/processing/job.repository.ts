@@ -18,15 +18,23 @@ export interface IProcessingJobRepository {
   resetForRetry(jobId: string, userId: string): Promise<ProcessingJobWithDoc | null>;
 }
 
-function toJobDTO(row: typeof processingJobs.$inferSelect): ProcessingJobDTO {
+export function toJobDTO(
+  row: typeof processingJobs.$inferSelect,
+  doc?: { originalFilename: string; fileType: string }
+): ProcessingJobDTO {
   return {
     id: row.id,
     documentId: row.documentId,
+    ...(doc?.originalFilename ? { originalFilename: doc.originalFilename } : {}),
+    ...(doc?.fileType ? { fileType: doc.fileType } : {}),
     status: row.status,
     stage: row.stage,
     progress: row.progress,
     attemptCount: row.attemptCount,
     ...(row.errorLog ? { errorLog: row.errorLog } : {}),
+    createdAt: row.createdAt.toISOString(),
+    startedAt: row.startedAt ? row.startedAt.toISOString() : null,
+    completedAt: row.completedAt ? row.completedAt.toISOString() : null,
   };
 }
 
@@ -42,8 +50,13 @@ export class DrizzleProcessingJobRepository implements IProcessingJobRepository 
 
     const [rows, totalRows] = await Promise.all([
       db
-        .select()
+        .select({
+          job: processingJobs,
+          originalFilename: documents.originalFilename,
+          fileType: documents.fileType,
+        })
         .from(processingJobs)
+        .innerJoin(documents, eq(processingJobs.documentId, documents.id))
         .where(eq(processingJobs.userId, userId))
         .orderBy(desc(processingJobs.createdAt))
         .limit(pagination.limit)
@@ -51,11 +64,17 @@ export class DrizzleProcessingJobRepository implements IProcessingJobRepository 
       db
         .select({ total: count() })
         .from(processingJobs)
+        .innerJoin(documents, eq(processingJobs.documentId, documents.id))
         .where(eq(processingJobs.userId, userId)),
     ]);
 
     return {
-      items: rows.map(toJobDTO),
+      items: rows.map((row) =>
+        toJobDTO(row.job, {
+          originalFilename: row.originalFilename,
+          fileType: row.fileType,
+        })
+      ),
       totalItems: Number(totalRows[0]?.total ?? 0),
     };
   }
@@ -64,6 +83,7 @@ export class DrizzleProcessingJobRepository implements IProcessingJobRepository 
     const rows = await db
       .select({
         job: processingJobs,
+        originalFilename: documents.originalFilename,
         fileType: documents.fileType,
         storageUrl: documents.storageUrl,
       })
@@ -76,9 +96,9 @@ export class DrizzleProcessingJobRepository implements IProcessingJobRepository 
       return null;
     }
 
-    const { job, fileType, storageUrl } = rows[0];
+    const { job, originalFilename, fileType, storageUrl } = rows[0];
     return {
-      ...toJobDTO(job),
+      ...toJobDTO(job, { originalFilename, fileType }),
       userId: job.userId,
       fileType: fileType as DocumentFormat,
       storageUrl,

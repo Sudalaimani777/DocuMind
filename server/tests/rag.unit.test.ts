@@ -1,8 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { SearchResultItemDTO } from '@documind/shared';
+import type { LLMProvider } from '../src/features/ai/llm.provider.js';
 import { sanitizePromptInput } from '../src/features/rag/prompt.sanitizer.js';
 import { buildGroundedPrompt, formatCoordinates } from '../src/features/rag/prompt.builder.js';
 import { CitationTracker } from '../src/features/rag/citation.service.js';
+import {
+  FOLLOWUP_TIMEOUT_MS,
+  generateFollowUpSuggestions,
+  parseFollowUpSuggestions,
+} from '../src/features/rag/followup.generator.js';
 
 function makeChunk(overrides: Partial<SearchResultItemDTO> = {}): SearchResultItemDTO {
   return {
@@ -228,5 +234,162 @@ describe('CitationTracker', () => {
     const emitted = tracker.processDelta('2] for details.');
     expect(emitted.map((c) => c.index)).toEqual([1, 2]);
     expect(tracker.getEmittedCitations().map((c) => c.badge)).toEqual(['[1]', '[2]']);
+  });
+});
+
+describe('parseFollowUpSuggestions', () => {
+  it('parses a JSON array of strings, trims, dedupes, drops blanks, and caps at 3', () => {
+    const raw = JSON.stringify([
+      '  What drove the 24% growth?  ',
+      '',
+      'what drove the 24% growth?',
+      'How did operating margins change in Q4?',
+      'Which region led revenue expansion?',
+      'What is the Q1 guidance?',
+    ]);
+
+    expect(parseFollowUpSuggestions(raw)).toEqual([
+      'What drove the 24% growth?',
+      'How did operating margins change in Q4?',
+      'Which region led revenue expansion?',
+    ]);
+  });
+
+  it('parses a JSON array wrapped in markdown code fences', () => {
+    const raw = [
+      'Here are follow-up questions:',
+      '```json',
+      '["What was EBITDA?", "How did cash flow trend?"]',
+      '```',
+    ].join('\n');
+
+    expect(parseFollowUpSuggestions(raw)).toEqual([
+      'What was EBITDA?',
+      'How did cash flow trend?',
+    ]);
+  });
+
+  it('falls back to bulleted and numbered lines and caps length at 160 chars', () => {
+    const veryLong = `What is the detailed breakdown of ${'revenue '.repeat(30)}in Q4?`;
+    const raw = [
+      '- What drove operating expenses higher?',
+      '* What drove operating expenses higher?',
+      '1. How does Q4 compare to Q3?',
+      `2) ${veryLong}`,
+      '3. Extra question that should be capped out?',
+    ].join('\n');
+
+    const result = parseFollowUpSuggestions(raw);
+    expect(result).toHaveLength(3);
+    expect(result[0]).toBe('What drove operating expenses higher?');
+    expect(result[1]).toBe('How does Q4 compare to Q3?');
+    expect(result[2].length).toBeLessThanOrEqual(160);
+    expect(result[2].startsWith('What is the detailed breakdown of')).toBe(true);
+  });
+
+  it('returns an empty array for empty or non-suggestion prose', () => {
+    expect(parseFollowUpSuggestions('')).toEqual([]);
+    expect(parseFollowUpSuggestions('   \n  ')).toEqual([]);
+    expect(parseFollowUpSuggestions('Revenue grew by 24% [1].')).toEqual([]);
+  });
+});
+
+describe('generateFollowUpSuggestions', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('calls streamCompletion with disableThinking: true and returns parsed suggestions', async () => {
+    const streamCompletion = vi.fn(async (_prompt, onChunk) => {
+      const payload = JSON.stringify([
+        'What drove the 24% Q4 revenue increase?',
+        'How did margins compare year-over-year?',
+        'What risks are highlighted in the report?',
+      ]);
+      await onChunk(payload);
+      return payload;
+    });
+    const llmProvider: LLMProvider = {
+      providerName: 'ollama',
+      streamCompletion,
+    };
+
+    const result = await generateFollowUpSuggestions({
+      query: 'What was Q4 revenue?',
+      answer: 'Revenue grew 24% to $12.5M [1].',
+      chunks: [makeChunk()],
+      llmProvider,
+    });
+
+    expect(streamCompletion).toHaveBeenCalledTimes(1);
+    expect(streamCompletion.mock.calls[0][3]).toEqual({ disableThinking: true });
+    expect(streamCompletion.mock.calls[0][2]).toBeInstanceOf(AbortSignal);
+    expect(result).toEqual([
+      'What drove the 24% Q4 revenue increase?',
+      'How did margins compare year-over-year?',
+      'What risks are highlighted in the report?',
+    ]);
+  });
+
+  it('returns [] when llmProvider throws an error', async () => {
+    const llmProvider: LLMProvider = {
+      providerName: 'ollama',
+      streamCompletion: vi.fn().mockRejectedValue(new Error('Ollama connection refused')),
+    };
+
+    const result = await generateFollowUpSuggestions({
+      query: 'What was Q4 revenue?',
+      answer: 'Revenue grew 24% [1].',
+      chunks: [makeChunk()],
+      llmProvider,
+    });
+
+    expect(result).toEqual([]);
+  });
+
+  it('returns [] when generation exceeds FOLLOWUP_TIMEOUT_MS', async () => {
+    vi.useFakeTimers();
+
+    const llmProvider: LLMProvider = {
+      providerName: 'ollama',
+      streamCompletion: vi.fn(
+        () =>
+          new Promise<string>(() => {
+            // Never resolves; simulates a stalled provider ignoring abort.
+          })
+      ),
+    };
+
+    const promise = generateFollowUpSuggestions({
+      query: 'What was Q4 revenue?',
+      answer: 'Revenue grew 24% [1].',
+      chunks: [makeChunk()],
+      llmProvider,
+    });
+
+    await vi.advanceTimersByTimeAsync(FOLLOWUP_TIMEOUT_MS + 10);
+    await expect(promise).resolves.toEqual([]);
+  });
+
+  it('returns [] without calling llmProvider when signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    const streamCompletion = vi.fn();
+    const llmProvider: LLMProvider = {
+      providerName: 'ollama',
+      streamCompletion,
+    };
+
+    const result = await generateFollowUpSuggestions({
+      query: 'What was Q4 revenue?',
+      answer: 'Revenue grew 24% [1].',
+      chunks: [makeChunk()],
+      llmProvider,
+      signal: controller.signal,
+    });
+
+    expect(result).toEqual([]);
+    expect(streamCompletion).not.toHaveBeenCalled();
   });
 });

@@ -25,8 +25,10 @@ interface ChatTurnItemProps {
   timestampLabel?: string;
   isStreaming?: boolean;
   isFirst?: boolean;
+  suggestions?: string[];
   onSelectCitation: (citation: CitationDTO) => void;
   onFeedback?: (messageId: string, nextFeedback: RagFeedbackValue) => void;
+  onSelectSuggestion?: (question: string) => void;
 }
 
 const REFUSAL_PREFIX = 'the provided documents do not contain information';
@@ -44,8 +46,10 @@ export function ChatTurnItem({
   timestampLabel = 'Just now',
   isStreaming = false,
   isFirst = false,
+  suggestions,
   onSelectCitation,
   onFeedback,
+  onSelectSuggestion,
 }: ChatTurnItemProps) {
   const safeAssistantText = assistantContent ?? '';
   const isRefusal =
@@ -88,6 +92,38 @@ export function ChatTurnItem({
       </button>
     </div>
   ) : null;
+
+  const visibleSuggestions = useMemo(
+    () =>
+      !isStreaming && assistantContent !== null && suggestions && suggestions.length > 0
+        ? suggestions.slice(0, 3)
+        : [],
+    [isStreaming, assistantContent, suggestions]
+  );
+
+  const suggestionChips =
+    visibleSuggestions.length > 0 && onSelectSuggestion ? (
+      <div
+        className="flex flex-col gap-1.5 pt-1 px-1 w-full max-w-[92%]"
+        aria-label="Suggested follow-ups"
+      >
+        <span className="font-t05 text-t05 text-[#6A6A6A]">
+          Suggested follow-ups
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {visibleSuggestions.map((question) => (
+            <button
+              key={question}
+              type="button"
+              onClick={() => onSelectSuggestion(question)}
+              className="inline-flex items-center rounded-full bg-[#FFFFFF] border border-[#DDDDDD] px-3 py-1.5 font-t05 text-t05 text-[#222222] transition-colors hover:bg-[#FFF1F2] hover:border-[#FF385C] hover:text-[#E00B41] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#222222] text-left"
+            >
+              {question}
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : null;
 
   const citationItems = useMemo<CitationItem[]>(() => {
     return citations.map((citation) => ({
@@ -135,6 +171,7 @@ export function ChatTurnItem({
               </MessageBubbleContent>
             </MessageBubble>
             {feedbackControls}
+            {suggestionChips}
           </div>
         ) : assistantContent !== null || isStreaming ? (
           <div
@@ -163,6 +200,7 @@ export function ChatTurnItem({
             ) : null}
 
             {feedbackControls}
+            {suggestionChips}
           </div>
         ) : null}
       </MessageBubbleGroup>

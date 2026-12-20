@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, AxiosHeaders } from 'axios';
-import type { DocumentDTO } from '@documind/shared';
+import type { DocumentDTO, TagDTO } from '@documind/shared';
 import { LibraryView } from '../src/features/documents/views/LibraryView';
 import { FormatBadge } from '../src/features/documents/components/FormatBadge';
 import { useAuthStore } from '../src/core/store/authStore';
@@ -42,6 +42,82 @@ const SAMPLE_DOC: DocumentDTO = {
   createdAt: '2026-11-25T10:00:00.000Z',
 };
 
+const SAMPLE_TAGS: TagDTO[] = [
+  {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    name: 'Urgent',
+    color: '#B91C1C',
+    createdAt: '2026-11-25T10:00:00.000Z',
+    documentCount: 2,
+  },
+  {
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    name: 'Q4',
+    color: '#1D4ED8',
+    createdAt: '2026-11-25T10:00:00.000Z',
+    documentCount: 1,
+  },
+  {
+    id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    name: 'Board',
+    color: '#0F766E',
+    createdAt: '2026-11-25T10:00:00.000Z',
+    documentCount: 1,
+  },
+  {
+    id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    name: 'Archive',
+    color: '#6A6A6A',
+    createdAt: '2026-11-25T10:00:00.000Z',
+    documentCount: 1,
+  },
+];
+
+function mockGetWithTags(
+  items: DocumentDTO[],
+  tags: TagDTO[] = [],
+  detailChunks: unknown[] = []
+) {
+  return vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+    if (url === '/tags') {
+      return {
+        data: {
+          success: true,
+          data: tags,
+          timestamp: '2026-11-25T00:00:00.000Z',
+        },
+      };
+    }
+    if (url === '/documents') {
+      return {
+        data: {
+          success: true,
+          data: {
+            items,
+            pagination: {
+              totalItems: items.length,
+              totalPages: 1,
+              currentPage: 1,
+              limit: 20,
+            },
+          },
+          timestamp: '2026-11-25T00:00:00.000Z',
+        },
+      };
+    }
+    return {
+      data: {
+        success: true,
+        data: {
+          document: items[0] ?? SAMPLE_DOC,
+          chunks: detailChunks,
+        },
+        timestamp: '2026-11-25T00:00:00.000Z',
+      },
+    };
+  });
+}
+
 describe('LibraryView (Document Repository & Ingestion Hub)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -67,16 +143,7 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
   });
 
   it('renders Empty Vault State with zero dummy data when repository is empty', async () => {
-    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
-      data: {
-        success: true,
-        data: {
-          items: [],
-          pagination: { totalItems: 0, totalPages: 1, currentPage: 1, limit: 20 },
-        },
-        timestamp: '2026-11-25T00:00:00.000Z',
-      },
-    });
+    mockGetWithTags([]);
 
     renderLibrary();
 
@@ -87,16 +154,7 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
 
   it('renders documents from API, filters by title, and shows filter empty state', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
-      data: {
-        success: true,
-        data: {
-          items: [SAMPLE_DOC],
-          pagination: { totalItems: 1, totalPages: 1, currentPage: 1, limit: 20 },
-        },
-        timestamp: '2026-11-25T00:00:00.000Z',
-      },
-    });
+    mockGetWithTags([SAMPLE_DOC]);
 
     renderLibrary();
 
@@ -113,42 +171,27 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
 
   it('opens ChunkInspectorDrawer with real coordinates and closes on Escape', async () => {
     const user = userEvent.setup();
-    const getSpy = vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
-      if (url === '/documents') {
-        return {
-          data: {
-            success: true,
-            data: {
-              items: [SAMPLE_DOC],
-              pagination: { totalItems: 1, totalPages: 1, currentPage: 1, limit: 20 },
-            },
-            timestamp: '2026-11-25T00:00:00.000Z',
-          },
-        };
-      }
-      return {
-        data: {
-          success: true,
-          data: {
-            document: SAMPLE_DOC,
-            chunks: [
-              {
-                id: 'chunk-1',
-                documentId: SAMPLE_DOC.id,
-                chunkIndex: 0,
-                content: 'Provider liability cap shall not exceed 2x fees.',
-                coordinates: { pageNumber: 14 },
-              },
-            ],
-          },
-          timestamp: '2026-11-25T00:00:00.000Z',
+    const getSpy = mockGetWithTags(
+      [SAMPLE_DOC],
+      [],
+      [
+        {
+          id: 'chunk-1',
+          documentId: SAMPLE_DOC.id,
+          chunkIndex: 0,
+          content: 'Provider liability cap shall not exceed 2x fees.',
+          coordinates: { pageNumber: 14 },
         },
-      };
-    });
+      ]
+    );
 
     renderLibrary();
 
-    const inspectBtn = await screen.findByRole('button', { name: /inspect/i });
+    const menuBtn = await screen.findByRole('button', {
+      name: `More actions for ${SAMPLE_DOC.originalFilename}`,
+    });
+    await user.click(menuBtn);
+    const inspectBtn = await screen.findByRole('menuitem', { name: /inspect/i });
     await user.click(inspectBtn);
 
     expect(await screen.findByText('Page 14')).toBeInTheDocument();
@@ -165,16 +208,7 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
 
   it('confirms deletion via DeleteDocumentDialog and calls DELETE /documents/:id', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, 'get').mockResolvedValue({
-      data: {
-        success: true,
-        data: {
-          items: [SAMPLE_DOC],
-          pagination: { totalItems: 1, totalPages: 1, currentPage: 1, limit: 20 },
-        },
-        timestamp: '2026-11-25T00:00:00.000Z',
-      },
-    });
+    mockGetWithTags([SAMPLE_DOC]);
     const deleteSpy = vi.spyOn(apiClient, 'delete').mockResolvedValueOnce({
       data: {
         success: true,
@@ -185,7 +219,11 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
 
     renderLibrary();
 
-    const deleteBtn = await screen.findByRole('button', {
+    const menuBtn = await screen.findByRole('button', {
+      name: `More actions for ${SAMPLE_DOC.originalFilename}`,
+    });
+    await user.click(menuBtn);
+    const deleteBtn = await screen.findByRole('menuitem', {
       name: `Delete ${SAMPLE_DOC.originalFilename}`,
     });
     await user.click(deleteBtn);
@@ -200,16 +238,7 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
 
   it('shows DuplicateAlert only when upload returns 409 Conflict', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, 'get').mockResolvedValue({
-      data: {
-        success: true,
-        data: {
-          items: [],
-          pagination: { totalItems: 0, totalPages: 1, currentPage: 1, limit: 20 },
-        },
-        timestamp: '2026-11-25T00:00:00.000Z',
-      },
-    });
+    mockGetWithTags([]);
 
     const conflictErr = new AxiosError(
       'Conflict',
@@ -249,16 +278,7 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
   });
 
   it('renders MercuryUpload live progress card with percentage on Documents page when queue has an active item', async () => {
-    vi.spyOn(apiClient, 'get').mockResolvedValue({
-      data: {
-        success: true,
-        data: {
-          items: [],
-          pagination: { totalItems: 0, totalPages: 1, currentPage: 1, limit: 20 },
-        },
-        timestamp: '2026-11-25T00:00:00.000Z',
-      },
-    });
+    mockGetWithTags([]);
 
     useDocumentUploadStore.setState({
       queue: [
@@ -279,16 +299,7 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
   });
 
   it('caps UPLOADING stage at 10% so MercuryUpload does not hit 100% or Done before COMPLETED', async () => {
-    vi.spyOn(apiClient, 'get').mockResolvedValue({
-      data: {
-        success: true,
-        data: {
-          items: [],
-          pagination: { totalItems: 0, totalPages: 1, currentPage: 1, limit: 20 },
-        },
-        timestamp: '2026-11-25T00:00:00.000Z',
-      },
-    });
+    mockGetWithTags([]);
 
     useDocumentUploadStore.setState({
       queue: [
@@ -364,16 +375,7 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
 
   it('opens DocumentViewerStore when clicking "View Document" on a completed row in DocumentTable', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
-      data: {
-        success: true,
-        data: {
-          items: [SAMPLE_DOC],
-          pagination: { totalItems: 1, totalPages: 1, currentPage: 1, limit: 20 },
-        },
-        timestamp: '2026-11-25T00:00:00.000Z',
-      },
-    });
+    mockGetWithTags([SAMPLE_DOC]);
 
     renderLibrary();
 
@@ -391,42 +393,27 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
 
   it('opens DocumentViewerStore from ChunkInspectorDrawer header and per-chunk jump button', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
-      if (url === '/documents') {
-        return {
-          data: {
-            success: true,
-            data: {
-              items: [SAMPLE_DOC],
-              pagination: { totalItems: 1, totalPages: 1, currentPage: 1, limit: 20 },
-            },
-            timestamp: '2026-11-25T00:00:00.000Z',
-          },
-        };
-      }
-      return {
-        data: {
-          success: true,
-          data: {
-            document: SAMPLE_DOC,
-            chunks: [
-              {
-                id: 'chunk-1',
-                documentId: SAMPLE_DOC.id,
-                chunkIndex: 0,
-                content: 'Provider liability cap shall not exceed 2x fees.',
-                coordinates: { pageNumber: 14 },
-              },
-            ],
-          },
-          timestamp: '2026-11-25T00:00:00.000Z',
+    mockGetWithTags(
+      [SAMPLE_DOC],
+      [],
+      [
+        {
+          id: 'chunk-1',
+          documentId: SAMPLE_DOC.id,
+          chunkIndex: 0,
+          content: 'Provider liability cap shall not exceed 2x fees.',
+          coordinates: { pageNumber: 14 },
         },
-      };
-    });
+      ]
+    );
 
     renderLibrary();
 
-    const inspectBtn = await screen.findByRole('button', { name: /inspect/i });
+    const menuBtn = await screen.findByRole('button', {
+      name: `More actions for ${SAMPLE_DOC.originalFilename}`,
+    });
+    await user.click(menuBtn);
+    const inspectBtn = await screen.findByRole('menuitem', { name: /inspect/i });
     await user.click(inspectBtn);
 
     expect(await screen.findByText('Page 14')).toBeInTheDocument();
@@ -450,5 +437,156 @@ describe('LibraryView (Document Repository & Ingestion Hub)', () => {
     expect(viewerState.documentId).toBe(SAMPLE_DOC.id);
     expect(viewerState.targetChunkId).toBe('chunk-1');
     expect(viewerState.targetCoordinates).toEqual({ pageNumber: 14 });
+  });
+
+  it('displays genre badge, up to 3 tag pills with overflow count, and filters by genre and tag', async () => {
+    const user = userEvent.setup();
+    const taggedDoc: DocumentDTO = {
+      ...SAMPLE_DOC,
+      genre: 'Legal',
+      tags: SAMPLE_TAGS,
+    };
+    const getSpy = mockGetWithTags([taggedDoc], SAMPLE_TAGS);
+
+    renderLibrary();
+
+    const row = (await screen.findByText('Enterprise_Addendum.pdf')).closest('tr')!;
+    expect(within(row).getByText('Legal')).toBeInTheDocument();
+    expect(within(row).getByText('Urgent')).toBeInTheDocument();
+    expect(within(row).getByText('Q4')).toBeInTheDocument();
+    expect(within(row).getByText('Board')).toBeInTheDocument();
+    expect(within(row).queryByText('Archive')).not.toBeInTheDocument();
+    expect(within(row).getByText('+1')).toBeInTheDocument();
+
+    const genreSelect = screen.getByLabelText(/filter by genre/i);
+    await user.selectOptions(genreSelect, 'Legal');
+
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith(
+        '/documents',
+        expect.objectContaining({
+          params: expect.objectContaining({ genre: 'Legal' }),
+        })
+      );
+    });
+
+    const tagSelect = screen.getByLabelText(/filter by tag/i);
+    await user.selectOptions(tagSelect, SAMPLE_TAGS[0].id);
+
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith(
+        '/documents',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            genre: 'Legal',
+            tagId: SAMPLE_TAGS[0].id,
+          }),
+        })
+      );
+    });
+  });
+
+  it('opens DocumentMetadataDrawer, edits title/genre/tags, creates a tag inline, and saves', async () => {
+    const user = userEvent.setup();
+    const docWithTag: DocumentDTO = {
+      ...SAMPLE_DOC,
+      genre: 'General',
+      tags: [SAMPLE_TAGS[0]],
+    };
+    mockGetWithTags([docWithTag], SAMPLE_TAGS);
+
+    const newTag: TagDTO = {
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      name: 'Verified',
+      color: '#0F766E',
+      createdAt: '2026-11-25T10:00:00.000Z',
+    };
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: { success: true, data: newTag, timestamp: '2026-11-25T00:00:00.000Z' },
+    });
+    const patchSpy = vi.spyOn(apiClient, 'patch').mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: { ...docWithTag, title: 'Updated Addendum', genre: 'Legal' },
+        timestamp: '2026-11-25T00:00:00.000Z',
+      },
+    });
+    const putSpy = vi.spyOn(apiClient, 'put').mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: { documentId: docWithTag.id, tags: [SAMPLE_TAGS[0], SAMPLE_TAGS[1], newTag] },
+        timestamp: '2026-11-25T00:00:00.000Z',
+      },
+    });
+
+    renderLibrary();
+
+    const menuBtn = await screen.findByRole('button', {
+      name: `More actions for ${SAMPLE_DOC.originalFilename}`,
+    });
+    await user.click(menuBtn);
+    const editBtn = await screen.findByRole('menuitem', {
+      name: `Edit details and tags for ${SAMPLE_DOC.originalFilename}`,
+    });
+    await user.click(editBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Edit Details & Tags')).toBeInTheDocument();
+
+    const titleInput = within(dialog).getByLabelText(/^title$/i);
+    await user.clear(titleInput);
+    await user.type(titleInput, 'Updated Addendum');
+
+    await user.selectOptions(within(dialog).getByLabelText(/^genre$/i), 'Legal');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Q4' }));
+
+    const newTagInput = within(dialog).getByLabelText(/create tag/i);
+    await user.type(newTagInput, 'Verified');
+    await user.click(within(dialog).getByRole('button', { name: /add/i }));
+
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith('/tags', {
+        name: 'Verified',
+        color: '#6A6A6A',
+      });
+    });
+
+    await user.click(within(dialog).getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(patchSpy).toHaveBeenCalledWith(`/documents/${SAMPLE_DOC.id}`, {
+        title: 'Updated Addendum',
+        genre: 'Legal',
+      });
+      expect(putSpy).toHaveBeenCalledWith(`/documents/${SAMPLE_DOC.id}/tags`, {
+        tagIds: [SAMPLE_TAGS[0].id, SAMPLE_TAGS[1].id, newTag.id],
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('closes DocumentMetadataDrawer on Escape', async () => {
+    const user = userEvent.setup();
+    mockGetWithTags([SAMPLE_DOC], SAMPLE_TAGS);
+
+    renderLibrary();
+
+    const menuBtn = await screen.findByRole('button', {
+      name: `More actions for ${SAMPLE_DOC.originalFilename}`,
+    });
+    await user.click(menuBtn);
+    const editBtn = await screen.findByRole('menuitem', {
+      name: `Edit details and tags for ${SAMPLE_DOC.originalFilename}`,
+    });
+    await user.click(editBtn);
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 });

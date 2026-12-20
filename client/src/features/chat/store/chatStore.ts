@@ -10,6 +10,7 @@ interface ChatState {
   streamingCitations: CitationDTO[];
   activeCitation: CitationDTO | null;
   streamError: string | null;
+  suggestionsByMessageId: Record<string, string[]>;
   setActiveSessionId: (sessionId: string | null) => void;
   setMessages: (messages: ChatMessageDTO[]) => void;
   startStream: (userQuery: string) => void;
@@ -19,6 +20,7 @@ interface ChatState {
   failStream: (errorMessage: string) => void;
   setActiveCitation: (citation: CitationDTO | null) => void;
   setMessageFeedback: (messageId: string, feedback: RagFeedbackValue) => void;
+  setSuggestions: (messageId: string, suggestions: string[]) => void;
   resetForScope: (documentId: string | null) => void;
 }
 
@@ -35,6 +37,7 @@ export const useChatStore = create<ChatState>((set) => ({
   streamingCitations: [],
   activeCitation: null,
   streamError: null,
+  suggestionsByMessageId: {},
 
   setActiveSessionId: (activeSessionId) => set({ activeSessionId }),
 
@@ -116,6 +119,14 @@ export const useChatStore = create<ChatState>((set) => ({
       ),
     })),
 
+  setSuggestions: (messageId, suggestions) =>
+    set((state) => ({
+      suggestionsByMessageId: {
+        ...state.suggestionsByMessageId,
+        [messageId]: suggestions,
+      },
+    })),
+
   resetForScope: (scopedDocumentId) =>
     set({
       scopedDocumentId,
@@ -126,5 +137,6 @@ export const useChatStore = create<ChatState>((set) => ({
       streamingCitations: [],
       activeCitation: null,
       streamError: null,
+      suggestionsByMessageId: {},
     }),
 }));

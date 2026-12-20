@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { SearchResponseDTO } from '@documind/shared';
+import type { SearchResponseDTO, TagDTO } from '@documind/shared';
 import { SearchView } from '../src/features/search/views/SearchView';
 import { useSearchStore } from '../src/features/search/store/searchStore';
 import { useDocumentViewerStore } from '../src/features/documents/stores/useDocumentViewerStore';
@@ -52,6 +52,21 @@ const SAMPLE_RESPONSE: SearchResponseDTO = {
   ],
 };
 
+const SAMPLE_TAGS: TagDTO[] = [
+  {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    name: 'Urgent',
+    color: '#B91C1C',
+    createdAt: '2026-11-25T10:00:00.000Z',
+  },
+  {
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    name: 'Contracts',
+    color: '#1D4ED8',
+    createdAt: '2026-11-25T10:00:00.000Z',
+  },
+];
+
 describe('SearchView (Clause & Document Search Engine)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -60,6 +75,8 @@ describe('SearchView (Clause & Document Search Engine)', () => {
       query: '',
       mode: 'hybrid',
       format: undefined,
+      genre: undefined,
+      tagIds: [],
       startDate: '',
       endDate: '',
       documentId: undefined,
@@ -87,11 +104,16 @@ describe('SearchView (Clause & Document Search Engine)', () => {
 
   it('sanitizes <mark> snippets, renders coordinates, shows degraded banner, and opens SourceChunkDrawer', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, 'get').mockResolvedValue({
-      data: {
-        success: true,
-        data: { ...SAMPLE_RESPONSE, degraded: true, activeMode: 'keyword' },
-      },
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/tags') {
+        return { data: { success: true, data: [] } };
+      }
+      return {
+        data: {
+          success: true,
+          data: { ...SAMPLE_RESPONSE, degraded: true, activeMode: 'keyword' },
+        },
+      };
     });
 
     renderSearchView('/search?q=indemnity%20cap');
@@ -148,8 +170,11 @@ describe('SearchView (Clause & Document Search Engine)', () => {
 
   it('prompts to select at least one format when all format checkboxes are unchecked', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, 'get').mockResolvedValue({
-      data: { success: true, data: SAMPLE_RESPONSE },
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/tags') {
+        return { data: { success: true, data: [] } };
+      }
+      return { data: { success: true, data: SAMPLE_RESPONSE } };
     });
 
     renderSearchView('/search?q=indemnity%20cap');
@@ -220,11 +245,16 @@ describe('SearchView (Clause & Document Search Engine)', () => {
 
   it('opens DocumentViewerStore with chunk coordinates when clicking "Open in Viewer" in SourceChunkDrawer', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, 'get').mockResolvedValue({
-      data: {
-        success: true,
-        data: SAMPLE_RESPONSE,
-      },
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/tags') {
+        return { data: { success: true, data: [] } };
+      }
+      return {
+        data: {
+          success: true,
+          data: SAMPLE_RESPONSE,
+        },
+      };
     });
 
     renderSearchView('/search?q=indemnity%20cap');
@@ -243,5 +273,108 @@ describe('SearchView (Clause & Document Search Engine)', () => {
     expect(viewerState.documentId).toBe('11111111-1111-4111-8111-111111111111');
     expect(viewerState.targetChunkId).toBe('chunk-1');
     expect(viewerState.targetCoordinates).toEqual({ pageNumber: 14 });
+  });
+
+  it('hydrates genre and tagIds facets from URL, sends them to /search, and resets them on Reset all', async () => {
+    const user = userEvent.setup();
+    const getSpy = vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/tags') {
+        return { data: { success: true, data: SAMPLE_TAGS } };
+      }
+      return { data: { success: true, data: SAMPLE_RESPONSE } };
+    });
+
+    renderSearchView(
+      `/search?q=indemnity%20cap&genre=Legal&tagIds=${SAMPLE_TAGS[0].id},${SAMPLE_TAGS[1].id}`
+    );
+
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith(
+        '/search',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            q: 'indemnity cap',
+            genre: 'Legal',
+            tagIds: `${SAMPLE_TAGS[0].id},${SAMPLE_TAGS[1].id}`,
+          }),
+        })
+      );
+    });
+
+    const topicSelect = screen.getByLabelText(/topic \(genre\)/i);
+    expect(topicSelect).toHaveValue('Legal');
+
+    const urgentCheckbox = await screen.findByLabelText('Urgent');
+    const contractsCheckbox = await screen.findByLabelText('Contracts');
+    expect(urgentCheckbox).toBeChecked();
+    expect(contractsCheckbox).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: /reset all/i }));
+
+    expect(useSearchStore.getState().genre).toBeUndefined();
+    expect(useSearchStore.getState().tagIds).toEqual([]);
+    expect(topicSelect).toHaveValue('all');
+    expect(urgentCheckbox).not.toBeChecked();
+  });
+
+  it('switches to Saved Bookmarks tab and renders saved bookmarks', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/bookmarks') {
+        return {
+          data: {
+            success: true,
+            data: {
+              items: [
+                {
+                  id: '99999999-9999-4999-8999-999999999999',
+                  userId: 'user-1',
+                  chunkId: 'chunk-1',
+                  documentId: '11111111-1111-4111-8111-111111111111',
+                  documentTitle: 'Saved Clause Doc',
+                  originalFilename: 'Saved_Clause.pdf',
+                  fileType: 'pdf',
+                  coordinates: { pageNumber: 5 },
+                  content: 'Bookmarked excerpt text.',
+                  note: null,
+                  createdAt: '2026-12-20T12:00:00.000Z',
+                },
+              ],
+              pagination: { totalItems: 1, totalPages: 1, currentPage: 1, limit: 50 },
+            },
+          },
+        };
+      }
+      if (url === '/tags') {
+        return { data: { success: true, data: [] } };
+      }
+      return {
+        data: {
+          success: true,
+          data: {
+            items: [],
+            pagination: { totalItems: 0, totalPages: 0, currentPage: 1, limit: 50 },
+          },
+        },
+      };
+    });
+
+    renderSearchView('/search');
+
+    const bookmarksTab = screen.getByRole('tab', { name: /Saved Bookmarks/i });
+    expect(bookmarksTab).toHaveAttribute('aria-selected', 'false');
+
+    await user.click(bookmarksTab);
+
+    expect(bookmarksTab).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => {
+      expect(screen.getByText('Saved Clause Doc')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Bookmarked excerpt text.')).toBeInTheDocument();
+    expect(screen.getByText(/Page 5/)).toBeInTheDocument();
+
+    const resultsTab = screen.getByRole('tab', { name: /Search Results/i });
+    await user.click(resultsTab);
+    expect(resultsTab).toHaveAttribute('aria-selected', 'true');
   });
 });

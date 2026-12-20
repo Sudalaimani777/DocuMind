@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { createCanvas } from '@napi-rs/canvas';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createWorker } from 'tesseract.js';
+import type { OcrLanguage } from '@documind/shared';
 import type { ExtractedSegment, ExtractionResult } from './extractor.types.js';
 
 const require = createRequire(import.meta.url);
@@ -16,16 +17,25 @@ const MAX_CANVAS_DIMENSION = 3508;
 
 export interface OcrExtractionOptions {
   maxPages?: number;
+  language?: OcrLanguage;
   onPageProgress?: (page: number, totalPages: number) => void | Promise<void>;
   rasterizeAndRecognize?: (
     buffer: Buffer,
-    options: { maxPages: number; onPageProgress?: (page: number, totalPages: number) => void | Promise<void> }
+    options: {
+      maxPages: number;
+      language: OcrLanguage;
+      onPageProgress?: (page: number, totalPages: number) => void | Promise<void>;
+    }
   ) => Promise<{ pageTexts: Array<{ pageNumber: number; text: string }>; totalDocPages: number }>;
 }
 
 async function defaultRasterizeAndRecognize(
   buffer: Buffer,
-  options: { maxPages: number; onPageProgress?: (page: number, totalPages: number) => void | Promise<void> }
+  options: {
+    maxPages: number;
+    language: OcrLanguage;
+    onPageProgress?: (page: number, totalPages: number) => void | Promise<void>;
+  }
 ): Promise<{ pageTexts: Array<{ pageNumber: number; text: string }>; totalDocPages: number }> {
   const loadingTask = getDocument({
     data: new Uint8Array(buffer),
@@ -37,7 +47,7 @@ async function defaultRasterizeAndRecognize(
   const pagesToProcess = Math.min(totalDocPages, options.maxPages);
   const pageTexts: Array<{ pageNumber: number; text: string }> = [];
 
-  const tesseractWorker = await createWorker('eng');
+  const tesseractWorker = await createWorker(options.language);
 
   try {
     for (let pageNumber = 1; pageNumber <= pagesToProcess; pageNumber += 1) {
@@ -90,11 +100,13 @@ export async function extractScannedPdf(
   buffer: Buffer,
   options: OcrExtractionOptions = {}
 ): Promise<ExtractionResult> {
-  const maxPages = Math.max(1, options.maxPages ?? MAX_OCR_PAGES);
+  const maxPages = Math.min(100, Math.max(1, options.maxPages ?? MAX_OCR_PAGES));
+  const language: OcrLanguage = options.language ?? 'eng';
   const runner = options.rasterizeAndRecognize ?? defaultRasterizeAndRecognize;
 
   const { pageTexts, totalDocPages } = await runner(buffer, {
     maxPages,
+    language,
     onPageProgress: options.onPageProgress,
   });
 
@@ -113,6 +125,7 @@ export async function extractScannedPdf(
     metadata: {
       isScanned: true,
       isOcr: true,
+      ocrLanguage: language,
       pageCount: totalDocPages,
       ocrPagesProcessed: pagesToProcess,
       ocrTruncated,

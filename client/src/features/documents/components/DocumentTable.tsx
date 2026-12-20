@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Eye, FolderOpen, RefreshCw, Search, Trash2, Upload } from 'lucide-react';
-import type { DocumentDTO, DocumentFormat, DocumentStatus } from '@documind/shared';
+import { AlertTriangle, Eye, FolderOpen, MessageSquareText, RefreshCw, Search, Upload } from 'lucide-react';
+import type { DocumentDTO, DocumentFormat, DocumentGenre, DocumentStatus, TagDTO } from '@documind/shared';
 import { FormatBadge, FormatIcon } from './FormatBadge';
 import { StatusBadge } from './StatusBadge';
+import { DocumentRowActionsMenu } from './DocumentRowActionsMenu';
+import { DOCUMENT_GENRES } from './DocumentMetadataDrawer';
+import { RerunOcrModal } from './RerunOcrModal';
 import { formatFileSize, formatShortDate } from '../utils/formatters';
 import { useDocumentViewerStore } from '../stores/useDocumentViewerStore';
 
@@ -17,12 +21,18 @@ interface DocumentTableProps {
   searchQuery: string;
   fileTypeFilter: DocumentFormat | 'all';
   statusFilter: DocumentStatus | 'all';
+  genreFilter: DocumentGenre | 'all';
+  tagFilter: string | 'all';
+  availableTags: TagDTO[];
   onSearchChange: (value: string) => void;
   onFileTypeChange: (value: DocumentFormat | 'all') => void;
   onStatusChange: (value: DocumentStatus | 'all') => void;
+  onGenreChange: (value: DocumentGenre | 'all') => void;
+  onTagChange: (value: string | 'all') => void;
   onPageChange: (page: number) => void;
   onClearFilters: () => void;
   onInspect: (documentId: string) => void;
+  onEdit: (doc: DocumentDTO) => void;
   onDelete: (doc: DocumentDTO) => void;
   onUploadClick: () => void;
 }
@@ -43,16 +53,23 @@ export function DocumentTable({
   searchQuery,
   fileTypeFilter,
   statusFilter,
+  genreFilter,
+  tagFilter,
+  availableTags,
   onSearchChange,
   onFileTypeChange,
   onStatusChange,
+  onGenreChange,
+  onTagChange,
   onPageChange,
   onClearFilters,
   onInspect,
+  onEdit,
   onDelete,
   onUploadClick,
 }: DocumentTableProps) {
   const openViewer = useDocumentViewerStore((s) => s.openViewer);
+  const [rerunOcrDoc, setRerunOcrDoc] = useState<DocumentDTO | null>(null);
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const visibleDocs = normalizedQuery
     ? documents.filter(
@@ -63,7 +80,11 @@ export function DocumentTable({
     : documents;
 
   const hasActiveFilters =
-    normalizedQuery.length > 0 || fileTypeFilter !== 'all' || statusFilter !== 'all';
+    normalizedQuery.length > 0 ||
+    fileTypeFilter !== 'all' ||
+    statusFilter !== 'all' ||
+    genreFilter !== 'all' ||
+    tagFilter !== 'all';
 
   return (
     <section
@@ -131,6 +152,46 @@ export function DocumentTable({
               <option value="processing">Processing</option>
               <option value="pending">Queued</option>
               <option value="failed">Failed</option>
+            </select>
+          </div>
+
+          <div className="sm:w-36">
+            <label htmlFor="genre-filter" className="sr-only">
+              Filter by genre
+            </label>
+            <select
+              id="genre-filter"
+              value={genreFilter}
+              onChange={(e) =>
+                onGenreChange(e.target.value as DocumentGenre | 'all')
+              }
+              className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-outline text-on-surface font-t04 text-t04 focus:outline-none focus:border-outline-focus focus:ring-1 focus:ring-outline-focus"
+            >
+              <option value="all">All Genres</option>
+              {DOCUMENT_GENRES.map((genre) => (
+                <option key={genre} value={genre}>
+                  {genre}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:w-36">
+            <label htmlFor="tag-filter" className="sr-only">
+              Filter by tag
+            </label>
+            <select
+              id="tag-filter"
+              value={tagFilter}
+              onChange={(e) => onTagChange(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-outline text-on-surface font-t04 text-t04 focus:outline-none focus:border-outline-focus focus:ring-1 focus:ring-outline-focus"
+            >
+              <option value="all">All Tags</option>
+              {availableTags.map((tag) => (
+                <option key={tag.id} value={tag.id}>
+                  {tag.name}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -256,14 +317,43 @@ export function DocumentTable({
                     className="hover:bg-surface-subtle/60 transition-colors duration-instant ease-instant"
                   >
                     <td className="px-3 py-3">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <FormatIcon fileType={doc.fileType} />
-                        <span
-                          title={doc.originalFilename}
-                          className="font-t04 text-t04-medium text-on-surface max-w-[220px] truncate"
-                        >
-                          {doc.originalFilename}
-                        </span>
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <FormatIcon fileType={doc.fileType} />
+                          <span
+                            title={doc.originalFilename}
+                            className="font-t04 text-t04-medium text-on-surface max-w-[220px] truncate"
+                          >
+                            {doc.originalFilename}
+                          </span>
+                        </div>
+                        {(doc.genre || (doc.tags && doc.tags.length > 0)) ? (
+                          <div className="flex flex-wrap items-center gap-1 pl-6">
+                            {doc.genre ? (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md border border-outline bg-surface-subtle text-on-surface font-t05 text-t05 leading-none">
+                                {doc.genre}
+                              </span>
+                            ) : null}
+                            {(doc.tags ?? []).slice(0, 3).map((tag) => (
+                              <span
+                                key={tag.id}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-outline bg-surface text-on-surface font-t05 text-t05 leading-none"
+                              >
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: tag.color }}
+                                  aria-hidden="true"
+                                />
+                                <span>{tag.name}</span>
+                              </span>
+                            ))}
+                            {(doc.tags?.length ?? 0) > 3 ? (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md border border-outline bg-surface-subtle text-on-surface-variant font-t05 text-t05 leading-none tabular-nums">
+                                +{(doc.tags?.length ?? 0) - 3}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">
@@ -276,7 +366,7 @@ export function DocumentTable({
                       {formatFileSize(doc.fileSize)}
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">
-                      <StatusBadge status={doc.status} />
+                      <StatusBadge status={doc.status} iconOnly />
                     </td>
                     <td className="px-3 py-3 font-t05 text-t05 text-on-surface-variant tabular-nums whitespace-nowrap">
                       {formatShortDate(doc.createdAt)}
@@ -289,33 +379,26 @@ export function DocumentTable({
                             onClick={() => openViewer({ documentId: doc.id })}
                             aria-label={`View Document ${doc.originalFilename}`}
                             title="View Document"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface text-on-surface border border-outline hover:bg-surface-subtle font-t05 text-t05 transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
+                            className="w-8 h-8 rounded-md bg-surface text-on-surface border border-outline hover:bg-surface-subtle inline-flex items-center justify-center transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
                           >
-                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>View</span>
+                            <Eye className="w-4 h-4" aria-hidden="true" />
                           </button>
                         ) : null}
                         <Link
                           to={`/chat/${doc.id}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface text-on-surface border border-outline hover:bg-surface-subtle font-t05 text-t05 transition-colors duration-instant ease-instant"
+                          aria-label={`Chat with ${doc.originalFilename}`}
+                          title="Chat with document"
+                          className="w-8 h-8 rounded-md bg-surface text-on-surface border border-outline hover:bg-surface-subtle inline-flex items-center justify-center transition-colors duration-instant ease-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-focus"
                         >
-                          Chat
+                          <MessageSquareText className="w-4 h-4" aria-hidden="true" />
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => onInspect(doc.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface text-on-surface border border-outline hover:bg-surface-subtle font-t05 text-t05 transition-colors duration-instant ease-instant"
-                        >
-                          Inspect
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDelete(doc)}
-                          aria-label={`Delete ${doc.originalFilename}`}
-                          className="inline-flex items-center justify-center p-1.5 rounded-md text-on-surface-variant hover:text-status-failed-text hover:bg-status-failed-bg transition-colors duration-instant ease-instant"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
+                        <DocumentRowActionsMenu
+                          document={doc}
+                          onEdit={onEdit}
+                          onRerunOcr={setRerunOcrDoc}
+                          onInspect={onInspect}
+                          onDelete={onDelete}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -351,6 +434,7 @@ export function DocumentTable({
           ) : null}
         </>
       )}
+      <RerunOcrModal document={rerunOcrDoc} onClose={() => setRerunOcrDoc(null)} />
     </section>
   );
 }

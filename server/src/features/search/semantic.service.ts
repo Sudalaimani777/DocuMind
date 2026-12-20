@@ -44,6 +44,7 @@ export class SemanticSearchService {
       documentTitle: row.documentTitle,
       originalFilename: row.originalFilename,
       fileType: row.fileType,
+      genre: row.genre,
       storageUrl: row.storageUrl,
       chunkIndex: row.chunkIndex,
       content: row.content,

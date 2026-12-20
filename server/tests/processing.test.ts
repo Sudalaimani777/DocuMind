@@ -15,6 +15,7 @@ import {
   type ProcessingProgressEvent,
 } from '../src/features/processing/sse.service.js';
 import {
+  toJobDTO,
   type IProcessingJobRepository,
   type ProcessingJobWithDoc,
 } from '../src/features/processing/job.repository.js';
@@ -57,11 +58,16 @@ class InMemoryProcessingJobRepository implements IProcessingJobRepository {
     const paged = owned.slice(start, start + pagination.limit).map((j) => ({
       id: j.id,
       documentId: j.documentId,
+      ...(j.originalFilename ? { originalFilename: j.originalFilename } : {}),
+      ...(j.fileType ? { fileType: j.fileType } : {}),
       status: j.status,
       stage: j.stage,
       progress: j.progress,
       attemptCount: j.attemptCount,
       ...(j.errorLog ? { errorLog: j.errorLog } : {}),
+      ...(j.createdAt ? { createdAt: j.createdAt } : {}),
+      ...(j.startedAt !== undefined ? { startedAt: j.startedAt } : {}),
+      ...(j.completedAt !== undefined ? { completedAt: j.completedAt } : {}),
     }));
     return { items: paged, totalItems: owned.length };
   }
@@ -199,6 +205,7 @@ describe('Milestone 1.5: Asynchronous Background Processing Queue (BullMQ + Redi
         id: failedJobId,
         documentId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
         userId: user1Id,
+        originalFilename: 'failed.pdf',
         fileType: 'pdf',
         storageUrl: 'https://res.cloudinary.com/demo/raw/upload/failed.pdf',
         status: 'failed',
@@ -206,28 +213,39 @@ describe('Milestone 1.5: Asynchronous Background Processing Queue (BullMQ + Redi
         progress: 25,
         attemptCount: 1,
         errorLog: 'Timeout extracting PDF',
+        createdAt: '2026-12-10T10:00:00.000Z',
+        startedAt: '2026-12-10T10:00:05.000Z',
+        completedAt: null,
       });
       repo.seed({
         id: completedJobId,
         documentId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
         userId: user1Id,
+        originalFilename: 'done.docx',
         fileType: 'docx',
         storageUrl: 'https://res.cloudinary.com/demo/raw/upload/done.docx',
         status: 'completed',
         stage: 'COMPLETED',
         progress: 100,
         attemptCount: 1,
+        createdAt: '2026-12-10T09:00:00.000Z',
+        startedAt: '2026-12-10T09:00:02.000Z',
+        completedAt: '2026-12-10T09:00:20.000Z',
       });
       repo.seed({
         id: otherUserJobId,
         documentId: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
         userId: user2Id,
+        originalFilename: 'other.xlsx',
         fileType: 'xlsx',
         storageUrl: 'https://res.cloudinary.com/demo/raw/upload/other.xlsx',
         status: 'failed',
         stage: 'FAILED',
         progress: 10,
         attemptCount: 1,
+        createdAt: '2026-12-10T08:00:00.000Z',
+        startedAt: null,
+        completedAt: null,
       });
 
       const queue = new DocumentProcessingQueue(fakeBull);
@@ -247,11 +265,32 @@ describe('Milestone 1.5: Asynchronous Background Processing Queue (BullMQ + Redi
       expect(res.body.success).toBe(true);
       expect(res.body.data.items).toHaveLength(2);
       expect(res.body.data.items.map((j: ProcessingJobDTO) => j.id)).not.toContain(otherUserJobId);
+      expect(res.body.data.items[0]).toMatchObject({
+        id: failedJobId,
+        originalFilename: 'failed.pdf',
+        fileType: 'pdf',
+        createdAt: '2026-12-10T10:00:00.000Z',
+        startedAt: '2026-12-10T10:00:05.000Z',
+        completedAt: null,
+      });
       expect(res.body.data.pagination).toEqual({
         totalItems: 2,
         totalPages: 1,
         currentPage: 1,
         limit: 10,
+      });
+
+      const page2Res = await request(app)
+        .get('/api/v1/jobs?page=2&limit=1')
+        .set('Cookie', makeAuthCookie(user1Id));
+      expect(page2Res.status).toBe(200);
+      expect(page2Res.body.data.items).toHaveLength(1);
+      expect(page2Res.body.data.items[0].id).toBe(completedJobId);
+      expect(page2Res.body.data.pagination).toEqual({
+        totalItems: 2,
+        totalPages: 2,
+        currentPage: 2,
+        limit: 1,
       });
     });
 
@@ -269,7 +308,9 @@ describe('Milestone 1.5: Asynchronous Background Processing Queue (BullMQ + Redi
       expect(res.body.success).toBe(true);
       expect(res.body.data.job.status).toBe('queued');
       expect(res.body.data.job.stage).toBe('QUEUED');
+      expect(res.body.data.job.progress).toBe(0);
       expect(res.body.data.job.attemptCount).toBe(2);
+      expect(res.body.data.job.errorLog).toBeUndefined();
       expect(fakeBull.enqueued).toHaveLength(1);
       expect(fakeBull.enqueued[0].data.jobId).toBe(failedJobId);
       expect(emitted).toHaveLength(1);
@@ -355,6 +396,77 @@ describe('Milestone 1.5: Asynchronous Background Processing Queue (BullMQ + Redi
       expect(streamOutput).toContain('event: progress');
       expect(streamOutput).toContain('"stage":"EXTRACTING"');
       expect(streamOutput).toContain('"progress":25');
+    });
+  });
+
+  describe('toJobDTO', () => {
+    it('maps document metadata and ISO timestamps including nullable startedAt and completedAt', () => {
+      const createdAt = new Date('2026-12-10T12:00:00.000Z');
+      const startedAt = new Date('2026-12-10T12:00:05.000Z');
+      const completedAt = new Date('2026-12-10T12:01:00.000Z');
+
+      const completedDto = toJobDTO(
+        {
+          id: 'job-1',
+          documentId: 'doc-1',
+          userId: 'user-1',
+          status: 'completed',
+          stage: 'COMPLETED',
+          progress: 100,
+          attemptCount: 1,
+          errorLog: null,
+          createdAt,
+          startedAt,
+          completedAt,
+        },
+        { originalFilename: 'report.pdf', fileType: 'pdf' }
+      );
+
+      expect(completedDto).toEqual({
+        id: 'job-1',
+        documentId: 'doc-1',
+        originalFilename: 'report.pdf',
+        fileType: 'pdf',
+        status: 'completed',
+        stage: 'COMPLETED',
+        progress: 100,
+        attemptCount: 1,
+        createdAt: '2026-12-10T12:00:00.000Z',
+        startedAt: '2026-12-10T12:00:05.000Z',
+        completedAt: '2026-12-10T12:01:00.000Z',
+      });
+
+      const queuedDto = toJobDTO(
+        {
+          id: 'job-2',
+          documentId: 'doc-2',
+          userId: 'user-1',
+          status: 'failed',
+          stage: 'FAILED',
+          progress: 25,
+          attemptCount: 2,
+          errorLog: 'Extraction failed',
+          createdAt,
+          startedAt: null,
+          completedAt: null,
+        },
+        { originalFilename: 'notes.docx', fileType: 'docx' }
+      );
+
+      expect(queuedDto).toEqual({
+        id: 'job-2',
+        documentId: 'doc-2',
+        originalFilename: 'notes.docx',
+        fileType: 'docx',
+        status: 'failed',
+        stage: 'FAILED',
+        progress: 25,
+        attemptCount: 2,
+        errorLog: 'Extraction failed',
+        createdAt: '2026-12-10T12:00:00.000Z',
+        startedAt: null,
+        completedAt: null,
+      });
     });
   });
 });

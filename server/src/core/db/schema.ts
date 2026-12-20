@@ -11,6 +11,8 @@ import {
   char,
   index,
   unique,
+  uniqueIndex,
+  primaryKey,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import type {
@@ -150,6 +152,8 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   chatSessions: many(chatSessions),
   ragQueryLogs: many(ragQueryLogs),
   settings: one(workspaceSettings),
+  tags: many(tags),
+  bookmarks: many(bookmarks),
 }));
 
 export const documentsRelations = relations(documents, ({ one, many }) => ({
@@ -160,6 +164,7 @@ export const documentsRelations = relations(documents, ({ one, many }) => ({
   chunks: many(documentChunks),
   jobs: many(processingJobs),
   chatSessions: many(chatSessions),
+  documentTags: many(documentTags),
 }));
 
 export const documentChunksRelations = relations(documentChunks, ({ one }) => ({
@@ -251,6 +256,7 @@ export const workspaceSettings = pgTable('workspace_settings', {
   activeAiProvider: varchar('active_ai_provider', { length: 20 }).default('ollama').notNull(),
   chunkSize: integer('chunk_size').default(600).notNull(),
   chunkOverlap: integer('chunk_overlap').default(100).notNull(),
+  ocrLanguage: varchar('ocr_language', { length: 20 }).default('eng').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -259,5 +265,94 @@ export const workspaceSettingsRelations = relations(workspaceSettings, ({ one })
   user: one(users, {
     fields: [workspaceSettings.userId],
     references: [users.id],
+  }),
+}));
+
+export const tags = pgTable(
+  'tags',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 50 }).notNull(),
+    color: varchar('color', { length: 7 }).default('#6A6A6A').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_user_tag_name_lower').on(table.userId, sql`lower(${table.name})`),
+    index('idx_tags_user_id').on(table.userId),
+  ]
+);
+
+export const documentTags = pgTable(
+  'document_tags',
+  {
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => documents.id, { onDelete: 'cascade' }),
+    tagId: uuid('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.documentId, table.tagId] }),
+    index('idx_doc_tags_tag_id').on(table.tagId),
+  ]
+);
+
+export const tagsRelations = relations(tags, ({ one, many }) => ({
+  user: one(users, {
+    fields: [tags.userId],
+    references: [users.id],
+  }),
+  documentTags: many(documentTags),
+}));
+
+export const documentTagsRelations = relations(documentTags, ({ one }) => ({
+  document: one(documents, {
+    fields: [documentTags.documentId],
+    references: [documents.id],
+  }),
+  tag: one(tags, {
+    fields: [documentTags.tagId],
+    references: [tags.id],
+  }),
+}));
+
+export const bookmarks = pgTable(
+  'bookmarks',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    chunkId: uuid('chunk_id')
+      .notNull()
+      .references(() => documentChunks.id, { onDelete: 'cascade' }),
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => documents.id, { onDelete: 'cascade' }),
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_user_bookmark_chunk').on(table.userId, table.chunkId),
+    index('idx_bookmarks_user_created').on(table.userId, table.createdAt),
+  ]
+);
+
+export const bookmarksRelations = relations(bookmarks, ({ one }) => ({
+  user: one(users, {
+    fields: [bookmarks.userId],
+    references: [users.id],
+  }),
+  chunk: one(documentChunks, {
+    fields: [bookmarks.chunkId],
+    references: [documentChunks.id],
+  }),
+  document: one(documents, {
+    fields: [bookmarks.documentId],
+    references: [documents.id],
   }),
 }));

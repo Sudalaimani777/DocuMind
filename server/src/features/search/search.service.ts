@@ -44,6 +44,8 @@ export class SearchService {
     const start = performance.now();
     const filters: SearchFilters = {
       format: input.format,
+      genre: input.genre,
+      tagIds: input.tagIds,
       startDate: input.startDate,
       endDate: input.endDate,
       documentId: input.documentId,

@@ -1,0 +1,1 @@
+ALTER TABLE "workspace_settings" ADD COLUMN "ocr_language" varchar(20) DEFAULT 'eng' NOT NULL;

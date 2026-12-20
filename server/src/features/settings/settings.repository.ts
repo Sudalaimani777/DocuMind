@@ -1,13 +1,16 @@
 import { eq } from 'drizzle-orm';
-import type { AIProviderType } from '@documind/shared';
+import { ocrLanguageSchema, type AIProviderType, type OcrLanguage } from '@documind/shared';
 import { db } from '../../core/db/index.js';
 import { workspaceSettings } from '../../core/db/schema.js';
+
+const DEFAULT_OCR_LANGUAGE: OcrLanguage = 'eng';
 
 export interface StoredWorkspaceSettings {
   userId: string;
   activeAiProvider: AIProviderType;
   chunkSize: number;
   chunkOverlap: number;
+  ocrLanguage: OcrLanguage;
   updatedAt: Date;
 }
 
@@ -19,12 +22,18 @@ export interface ISettingsRepository {
       activeAiProvider: AIProviderType;
       chunkSize: number;
       chunkOverlap: number;
+      ocrLanguage?: OcrLanguage;
     }
   ): Promise<StoredWorkspaceSettings>;
 }
 
 function normalizeProvider(value: string): AIProviderType {
   return value === 'gemini' ? 'gemini' : 'ollama';
+}
+
+function normalizeOcrLanguage(value: string): OcrLanguage {
+  const parsed = ocrLanguageSchema.safeParse(value);
+  return parsed.success ? parsed.data : DEFAULT_OCR_LANGUAGE;
 }
 
 /**
@@ -47,6 +56,7 @@ export class DrizzleSettingsRepository implements ISettingsRepository {
       activeAiProvider: normalizeProvider(row.activeAiProvider),
       chunkSize: row.chunkSize,
       chunkOverlap: row.chunkOverlap,
+      ocrLanguage: normalizeOcrLanguage(row.ocrLanguage),
       updatedAt: row.updatedAt,
     };
   }
@@ -57,9 +67,12 @@ export class DrizzleSettingsRepository implements ISettingsRepository {
       activeAiProvider: AIProviderType;
       chunkSize: number;
       chunkOverlap: number;
+      ocrLanguage?: OcrLanguage;
     }
   ): Promise<StoredWorkspaceSettings> {
     const now = new Date();
+    const normalizedOcrLanguage =
+      input.ocrLanguage !== undefined ? normalizeOcrLanguage(input.ocrLanguage) : undefined;
     const [row] = await db
       .insert(workspaceSettings)
       .values({
@@ -67,6 +80,7 @@ export class DrizzleSettingsRepository implements ISettingsRepository {
         activeAiProvider: input.activeAiProvider,
         chunkSize: input.chunkSize,
         chunkOverlap: input.chunkOverlap,
+        ocrLanguage: normalizedOcrLanguage ?? DEFAULT_OCR_LANGUAGE,
         updatedAt: now,
       })
       .onConflictDoUpdate({
@@ -75,6 +89,7 @@ export class DrizzleSettingsRepository implements ISettingsRepository {
           activeAiProvider: input.activeAiProvider,
           chunkSize: input.chunkSize,
           chunkOverlap: input.chunkOverlap,
+          ...(normalizedOcrLanguage !== undefined ? { ocrLanguage: normalizedOcrLanguage } : {}),
           updatedAt: now,
         },
       })
@@ -85,6 +100,7 @@ export class DrizzleSettingsRepository implements ISettingsRepository {
       activeAiProvider: normalizeProvider(row.activeAiProvider),
       chunkSize: row.chunkSize,
       chunkOverlap: row.chunkOverlap,
+      ocrLanguage: normalizeOcrLanguage(row.ocrLanguage),
       updatedAt: row.updatedAt,
     };
   }

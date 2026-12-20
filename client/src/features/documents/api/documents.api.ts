@@ -1,10 +1,15 @@
 import type {
   ApiResponse,
+  CreateTagInput,
   DocumentChunkDTO,
   DocumentDTO,
   DocumentFormat,
+  DocumentGenre,
   DocumentStatus,
   ProcessingJobDTO,
+  ReprocessDocumentInput,
+  TagDTO,
+  UpdateDocumentInput,
 } from '@documind/shared';
 import { apiClient } from '../../../core/api/client';
 
@@ -13,6 +18,8 @@ export interface ListDocumentsParams {
   limit?: number;
   fileType?: DocumentFormat;
   status?: DocumentStatus;
+  genre?: DocumentGenre;
+  tagId?: string;
 }
 
 export interface PaginatedDocumentsResponse {
@@ -88,8 +95,68 @@ export async function deleteDocument(documentId: string): Promise<string> {
   return response.data.data.deletedId;
 }
 
+export async function updateDocument(
+  documentId: string,
+  payload: UpdateDocumentInput
+): Promise<DocumentDTO> {
+  const response = await apiClient.patch<ApiResponse<DocumentDTO>>(
+    `/documents/${documentId}`,
+    payload
+  );
+  return response.data.data;
+}
+
+export async function fetchTags(): Promise<TagDTO[]> {
+  const response = await apiClient.get<ApiResponse<TagDTO[]>>('/tags');
+  return Array.isArray(response.data.data) ? response.data.data : [];
+}
+
+export async function createTag(payload: CreateTagInput): Promise<TagDTO> {
+  const response = await apiClient.post<ApiResponse<TagDTO>>('/tags', payload);
+  return response.data.data;
+}
+
+export async function deleteTag(tagId: string): Promise<string> {
+  const response = await apiClient.delete<ApiResponse<{ deletedId: string }>>(
+    `/tags/${tagId}`
+  );
+  return response.data.data.deletedId;
+}
+
+export async function assignDocumentTags(
+  documentId: string,
+  tagIds: string[]
+): Promise<TagDTO[]> {
+  const response = await apiClient.put<ApiResponse<{ documentId: string; tags: TagDTO[] } | TagDTO[]>>(
+    `/documents/${documentId}/tags`,
+    { tagIds }
+  );
+  const data = response.data.data;
+  return Array.isArray(data) ? data : data.tags;
+}
+
 export async function retryProcessingJob(jobId: string): Promise<void> {
   await apiClient.post(`/jobs/${jobId}/retry`);
+}
+
+export interface ReprocessDocumentResponse {
+  jobId: string;
+  documentId: string;
+  status: string;
+  originalFilename: string;
+  fileType: string;
+  fileSize: number;
+}
+
+export async function reprocessDocument(
+  documentId: string,
+  payload: ReprocessDocumentInput
+): Promise<ReprocessDocumentResponse> {
+  const response = await apiClient.post<ApiResponse<ReprocessDocumentResponse>>(
+    `/documents/${documentId}/reprocess`,
+    payload
+  );
+  return response.data.data;
 }
 
 export interface PaginatedJobsResponse {
@@ -102,12 +169,17 @@ export interface PaginatedJobsResponse {
   };
 }
 
+export interface ListJobsParams {
+  page?: number;
+  limit?: number;
+}
+
 export async function fetchProcessingJobs(
-  limit = 20
-): Promise<ProcessingJobDTO[]> {
+  params: ListJobsParams = {}
+): Promise<PaginatedJobsResponse> {
   const response = await apiClient.get<ApiResponse<PaginatedJobsResponse>>(
     '/jobs',
-    { params: { limit } }
+    { params }
   );
-  return response.data.data.items;
+  return response.data.data;
 }

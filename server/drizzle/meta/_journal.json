@@ -43,6 +43,27 @@
       "when": 1796816901084,
       "tag": "0005_damp_veda",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797772414787,
+      "tag": "0006_nosy_thor_girl",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797773130247,
+      "tag": "0007_tired_mauler",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797774306458,
+      "tag": "0008_aspiring_veda",
+      "breakpoints": true
     }
   ]
 }
